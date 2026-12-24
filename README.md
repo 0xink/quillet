@@ -1,5 +1,9 @@
 # quillet
 
+[![CI](https://github.com/0xink/quillet/actions/workflows/ci.yml/badge.svg)](https://github.com/0xink/quillet/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/0xink/quillet?color=555)](LICENSE)
+[![Live demo](https://img.shields.io/badge/live_demo-try_it-555)](https://0xink.github.io/quillet/)
+
 A tiny language for moving pictures. Type a few lines and the picture changes as you type.
 
 **[Try it live](https://0xink.github.io/quillet/)**
