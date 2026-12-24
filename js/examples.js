@@ -1,5 +1,11 @@
 // The first one is what a new visitor sees. Short on purpose: each should be readable in one go.
 export const EXAMPLES = {
+  marble: `# noise, bent by more noise
+wx = noise(x * 2 + t * 0.15, y * 2)
+wy = noise(x * 2 + 5, y * 2 - t * 0.1)
+f = noise(x * 3 + wx * 4, y * 3 + wy * 4)
+smooth(0.2, 0.8, f) * 0.6 + (1 - abs(sin(f * 16)))^6 * 0.7`,
+
   cells: `# move your pointer to plant cells. Restart clears them.
 used = past(0, 0)
 cell = past2(0, 0)
@@ -49,14 +55,6 @@ near = sin(7*qx) * cos(7*qy) + sin(7*qy) * cos(7*pz) + sin(7*pz) * cos(7*qx)
 lit = clamp(0.5 + (abs(g) - abs(near)) * 2, 0, 1)
 step(d, 0.01) * (0.15 + lit * 0.85) * (1.25 - far * 0.5)`,
 
-  flow: `# air round a spinning cylinder (the Magnus effect)
-round = 0.09 / r^2
-spin = 0.2 + 0.2 * sin(t * 0.5)
-psi = y * (1 - round) + spin * log(r)
-line = smooth(0.25, 0.05, abs(fract(psi * 6) - 0.5))
-pulse = 0.4 + 0.6 * sin(x * (1 + round) * 8 - t * 6)^2
-line * pulse * step(0.3, r)`,
-
   julia: `# a Julia set: z -> z^2 + c
 zx = x * 1.4
 zy = y * 1.4
@@ -77,12 +75,6 @@ repeat 12
   wave = wave + cos(30 * (length(x - ex, y + 0.9) - ex * sin(t * 0.6)) - t * 8)
 end
 (wave / 12)^2 * 3`,
-
-  marble: `# noise, bent by more noise
-wx = noise(x * 2 + t * 0.15, y * 2)
-wy = noise(x * 2 + 5, y * 2 - t * 0.1)
-f = noise(x * 3 + wx * 4, y * 3 + wy * 4)
-smooth(0.2, 0.8, f) * 0.6 + (1 - abs(sin(f * 16)))^6 * 0.7`,
 
   mandelbrot: `# into the Mandelbrot set and back
 zoom = exp(-2.4 * (1 - cos(t * 0.25))) * 1.3

@@ -26,7 +26,7 @@ function initial() {
   if (location.hash.startsWith('#c=')) {
     try { return decode(location.hash.slice(3)); } catch { /* a damaged link falls through */ }
   }
-  return localStorage.getItem('quillet.draft') ?? EXAMPLES.cells;
+  return localStorage.getItem('quillet.draft') ?? EXAMPLES.marble;
 }
 
 function update() {
