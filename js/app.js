@@ -1,0 +1,115 @@
+import { compile, FUNCTIONS, INPUTS } from './compile.js';
+import { EXAMPLES } from './examples.js';
+import { createRenderer } from './render.js';
+
+const $ = (id) => document.getElementById(id);
+const code = $('code'), gutter = $('gutter'), status = $('status'), canvas = $('out');
+const renderer = createRenderer(canvas);
+const mouse = { x: 0, y: 0 };
+let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let time = 0, last = performance.now();
+
+// links carry the whole program after the #, so sharing needs no server
+const encode = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const decode = (text) => new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+
+function initial() {
+  if (location.hash.startsWith('#c=')) {
+    try { return decode(location.hash.slice(3)); } catch { /* a damaged link falls through */ }
+  }
+  return localStorage.getItem('quillet.code') ?? EXAMPLES.rings;
+}
+
+function update() {
+  const lines = code.value.split('\n').length;
+  gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
+  localStorage.setItem('quillet.code', code.value);
+  try {
+    renderer.load(compile(code.value));
+    status.textContent = 'ok';
+    status.classList.remove('error');
+  } catch (e) {
+    // the last working picture stays on screen while you type
+    status.textContent = e.line ? `line ${e.line}:${e.col}  ${e.message}` : e.message;
+    status.classList.add('error');
+  }
+}
+
+function setCode(text) {
+  code.value = text;
+  update();
+}
+
+function togglePlay() {
+  playing = !playing;
+  $('play').textContent = playing ? 'Pause' : 'Play';
+}
+
+function savePng() {
+  canvas.toBlob((blob) => {
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'quillet.png' });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+}
+
+async function copyLink() {
+  history.replaceState(null, '', `#c=${encode(code.value)}`);
+  try {
+    await navigator.clipboard.writeText(location.href);
+    status.textContent = 'link copied';
+  } catch {
+    status.textContent = 'the link is in your address bar';
+  }
+  status.classList.remove('error');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (playing) time += (now - last) / 1000;
+  last = now;
+  renderer.draw({ time, mouse, paper: document.documentElement.dataset.theme === 'light' });
+}
+
+for (const name of Object.keys(EXAMPLES)) {
+  const button = Object.assign(document.createElement('button'), { className: 'btn', textContent: name, type: 'button' });
+  button.addEventListener('click', () => setCode(EXAMPLES[name]));
+  $('examples').querySelector('.ui-pop').append(button);
+}
+
+const row = (name, what) => {
+  const item = document.createElement('div');
+  item.append(Object.assign(document.createElement('code'), { textContent: name }), ` ${what}`);
+  return item;
+};
+$('inputs').append(...Object.entries(INPUTS).map(([name, [, what]]) => row(name, what)));
+$('functions').append(...Object.entries(FUNCTIONS).map(([name, [n, , what]]) => row(`${name}(${'abc'.slice(0, n).split('').join(', ')})`, what)));
+
+code.addEventListener('input', update);
+code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
+canvas.addEventListener('pointermove', (e) => {
+  const box = canvas.getBoundingClientRect(), half = Math.min(box.width, box.height) / 2;
+  mouse.x = (e.clientX - box.left - box.width / 2) / half;
+  mouse.y = (box.top + box.height / 2 - e.clientY) / half;
+});
+$('play').addEventListener('click', togglePlay);
+$('restart').addEventListener('click', () => { time = 0; });
+$('png').addEventListener('click', savePng);
+$('link').addEventListener('click', copyLink);
+$('commands').addEventListener('click', () => document.querySelector('command-palette').open());
+addEventListener('hashchange', () => setCode(initial()));
+
+customElements.whenDefined('command-palette').then(() => {
+  document.querySelector('command-palette').commands = () => [
+    ...Object.keys(EXAMPLES).map((name) => ({ title: name, group: 'example', run: () => setCode(EXAMPLES[name]) })),
+    { title: playing ? 'Pause' : 'Play', group: 'time', run: togglePlay },
+    { title: 'Restart', group: 'time', run: () => { time = 0; } },
+    { title: 'Copy link', group: 'share', run: copyLink },
+    { title: 'Save PNG', group: 'share', run: savePng },
+    { title: 'Switch light or dark', group: 'view', run: () => document.querySelector('header theme-toggle').toggle() },
+  ];
+});
+
+if (!playing) $('play').textContent = 'Play';
+setCode(initial());
+requestAnimationFrame(frame);

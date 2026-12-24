@@ -1,0 +1,36 @@
+/* menu */
+ui-menu { display: inline-flex; }
+.ui-pop { position: fixed; inset: auto; margin: 0; padding: 4px; min-width: 230px; max-width: 300px; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+.ui-pop:popover-open { display: flex; flex-direction: column; gap: 2px; }
+.ui-pop > * { display: block; width: 100%; text-align: left; border-color: transparent !important; }
+.ui-pop small { display: block; font-size: 11px; opacity: .65; white-space: normal; }
+.ui-pop hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--line) !important; }
+
+/* command palette */
+.ui-palette { width: min(560px, 92vw); margin-top: 14vh; padding: 0; background: var(--bg); color: var(--text); border: 1px solid var(--text); }
+.ui-palette::backdrop { background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(3px); }
+.ui-palette input { width: 100%; padding: 14px 16px; font: 15px var(--mono); background: none; color: var(--text); border: 0; border-bottom: 1px solid var(--line); outline: 0; }
+.ui-palette ul { list-style: none; margin: 0; padding: 4px; max-height: 46vh; overflow-y: auto; }
+.ui-palette li { display: flex; justify-content: space-between; gap: 16px; padding: 7px 12px; cursor: pointer; }
+.ui-palette li span { opacity: .55; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.ui-palette li[aria-selected="true"] { background: var(--text); color: var(--bg); }
+
+/* splash */
+splash-screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: var(--bg); color: var(--text); font-family: var(--mono); text-align: center; }
+splash-screen > canvas { width: min(1300px, 94vw); height: min(300px, 36vh); }
+splash-screen p { margin: 0; color: var(--dim); }
+splash-screen .actions { display: flex; gap: 8px; }
+splash-screen theme-toggle { position: absolute; top: 16px; right: 16px; }
+
+/* base: interface text is not selectable; fields you type in still are */
+body { user-select: none; -webkit-user-select: none; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+
+/* buttons */
+.btn { background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 5px 10px; font: inherit; cursor: pointer; white-space: nowrap; }
+.btn:hover, .btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn.primary:hover { background: var(--bg); color: var(--text); }
+select.btn:hover { background: var(--bg); color: var(--text); border-color: var(--text); }
+.btn:active { translate: 0 1px; }
+.btn:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+.btn kbd { background: none; color: inherit; border-color: currentColor; }

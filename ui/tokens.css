@@ -1,0 +1,18 @@
+@font-face { font-family: "Phosphor Mono"; src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Phosphor Mono"; src: url("fonts/JetBrainsMono-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Phosphor Mono"; src: url("fonts/JetBrainsMono-ExtraBold.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+/* Phosphor tokens: monochrome. light-dark() holds both themes in one line each;
+   which side is used follows color-scheme, which the theme toggle switches. */
+:root {
+  color-scheme: dark;
+  --bg:     light-dark(#ffffff, #000000);
+  --panel:  light-dark(#ffffff, #050505);
+  --raised: light-dark(#ffffff, #000000);
+  --line:   light-dark(#d4d4d4, #262626);
+  --text:   light-dark(#0a0a0a, #f2f2f2);
+  --dim:    light-dark(#5c5c5c, #8f8f8f);
+  --accent: var(--text);
+  --warn:   var(--text);
+  --mono: "Phosphor Mono", "JetBrainsMono Nerd Font Mono", ui-monospace, monospace;
+}
+:root[data-theme="light"] { color-scheme: light; }
