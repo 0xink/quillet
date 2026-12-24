@@ -30,6 +30,8 @@ export const FUNCTIONS = {
   step: [2, 'step', '0 below the edge, 1 above'],
   length: [2, 'q_length', 'distance to the point'],
   noise: [2, 'q_noise', 'smooth randomness'],
+  past: [2, 'q_past', 'what keep held last step, a cells right and b cells up'],
+  past2: [2, 'q_past2', 'the same for keep2'],
   smooth: [3, 'q_smooth', 'soft step between two edges'],
   mix: [3, 'mix', 'blend a to b'],
   clamp: [3, 'clamp', 'keep within two limits'],
@@ -54,6 +56,11 @@ float q_smooth(float from, float to, float v) {
   float k = from == to ? step(from, v) : clamp((v - from) / (to - from), 0.0, 1.0);
   return k * k * (3.0 - 2.0 * k);
 }
+vec4 q_state(float dx, float dy) {
+  return texture(uState, gl_FragCoord.xy / uSize + vec2(dx, dy) / vec2(textureSize(uState, 0)));
+}
+float q_past(float dx, float dy) { return q_state(dx, dy).r; }
+float q_past2(float dx, float dy) { return q_state(dx, dy).g; }
 float q_hash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
 float q_noise(float x, float y) {
   vec2 c = floor(vec2(x, y)), f = fract(vec2(x, y));
@@ -180,10 +187,16 @@ export function compile(source) {
     body.push(`float picture = ${emit(final.value)};`);
   }
 
+  // a program that keeps something is run as a simulation as well as being drawn
+  const [kept, kept2] = ['keep', 'keep2'].map((name) => variables.get(name) ?? '0.0');
+  const memory = variables.has('keep') || variables.has('keep2');
+
   return `#version 300 es
+${memory ? '#define MEMORY' : ''}
 precision highp float;
 uniform vec2 uSize, uMouse;
-uniform float uTime, uPaper;
+uniform float uTime, uPaper, uStep;
+uniform sampler2D uState;
 out vec4 colour;
 ${HELPERS}
 
@@ -193,5 +206,7 @@ void main() {
   float ink = clamp(picture, 0.0, 1.0);
   // on white paper the same number is how dark the ink is
   colour = vec4(vec3(mix(ink, 1.0 - ink, uPaper)), 1.0);
+  // during a simulation step, write down what to remember instead
+  if (uStep > 0.5) colour = vec4(clamp(${kept}, -1000.0, 1000.0), clamp(${kept2}, -1000.0, 1000.0), 0.0, 1.0);
 }`;
 }

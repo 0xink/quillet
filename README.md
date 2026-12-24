@@ -21,9 +21,10 @@ smooth(0.02, 0, abs(r - petals)) + smooth(0.14, 0.12, r)
 | Functions | `sin cos atan exp log abs floor fract sqrt min max step length noise smooth mix clamp` |
 | Operators | `+ - * / % ^ < >` |
 | Loops | `repeat 20` … `end`, with `i` counting the turns |
+| Memory | name a value `keep` or `keep2` and read it next step with `past(dx, dy)` or `past2(dx, dy)` |
 | Also | `name = ...` on earlier lines, `#` comments |
 
-The examples go further: a ray-marched gyroid, flow around an airfoil, a phased antenna array, Julia and
+The examples go further: living cells from a reaction-diffusion model, a ray-marched gyroid, flow around an airfoil, a phased antenna array, Julia and
 Mandelbrot sets.
 
 ## How it works

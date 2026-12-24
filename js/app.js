@@ -17,7 +17,7 @@ function initial() {
   if (location.hash.startsWith('#c=')) {
     try { return decode(location.hash.slice(3)); } catch { /* a damaged link falls through */ }
   }
-  return localStorage.getItem('quillet.draft') ?? EXAMPLES.orbit;
+  return localStorage.getItem('quillet.draft') ?? EXAMPLES.cells;
 }
 
 function update() {
@@ -34,7 +34,9 @@ function update() {
   }
 }
 
+// a new program starts with a clean memory; editing one keeps it, so you can tweak a living thing
 function setCode(text) {
+  renderer.forget();
   code.value = text;
   update();
 }
@@ -42,6 +44,11 @@ function setCode(text) {
 function togglePlay() {
   playing = !playing;
   $('play').textContent = playing ? 'Pause' : 'Play';
+}
+
+function restart() {
+  time = 0;
+  renderer.forget();
 }
 
 function savePng() {
@@ -67,7 +74,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (playing) time += (now - last) / 1000;
   last = now;
-  renderer.draw({ time, mouse, paper: document.documentElement.dataset.theme === 'light' });
+  renderer.draw({ time, mouse, paper: document.documentElement.dataset.theme === 'light', running: playing });
 }
 
 for (const name of Object.keys(EXAMPLES)) {
@@ -93,7 +100,7 @@ canvas.addEventListener('pointermove', (e) => {
   mouse.y = (box.top + box.height / 2 - e.clientY) / half;
 });
 $('play').addEventListener('click', togglePlay);
-$('restart').addEventListener('click', () => { time = 0; });
+$('restart').addEventListener('click', restart);
 $('png').addEventListener('click', savePng);
 $('link').addEventListener('click', copyLink);
 $('commands').addEventListener('click', () => document.querySelector('command-palette').open());
@@ -103,7 +110,7 @@ customElements.whenDefined('command-palette').then(() => {
   document.querySelector('command-palette').commands = () => [
     ...Object.keys(EXAMPLES).map((name) => ({ title: name, group: 'example', run: () => setCode(EXAMPLES[name]) })),
     { title: playing ? 'Pause' : 'Play', group: 'time', run: togglePlay },
-    { title: 'Restart', group: 'time', run: () => { time = 0; } },
+    { title: 'Restart', group: 'time', run: restart },
     { title: 'Copy link', group: 'share', run: copyLink },
     { title: 'Save PNG', group: 'share', run: savePng },
     { title: 'Switch light or dark', group: 'view', run: () => document.querySelector('header theme-toggle').toggle() },
@@ -111,5 +118,8 @@ customElements.whenDefined('command-palette').then(() => {
 });
 
 if (!playing) $('play').textContent = 'Play';
-setCode(initial());
+// the title screen is a window onto the canvas, so give it something already moving
+const shared = location.hash.startsWith('#c=');
+setCode(shared ? initial() : EXAMPLES.marble);
+if (!shared) document.addEventListener('enter', () => setCode(initial()), { once: true });
 requestAnimationFrame(frame);

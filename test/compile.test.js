@@ -49,6 +49,14 @@ test('loops cannot run away with the graphics card', () => {
   says('repeat 2\nn = 1\nend', /Finish with a line/);
 });
 
+test('keeping a value turns a program into a simulation', () => {
+  assert.doesNotMatch(compile('x'), /#define MEMORY/);
+  const out = compile('keep = past(1, 0) + 0.1\nkeep');
+  assert.match(out, /#define MEMORY/);
+  assert.match(out, /float v0 = \(q_past\(1\.0, 0\.0\) \+ 0\.1\);/);
+  assert.match(out, /if \(uStep > 0\.5\) colour = vec4\(clamp\(v0,/);
+});
+
 test('mistakes are explained', () => {
   const says = (src, message) => assert.throws(() => compile(src), { message }, src);
   says('sni(x)', /no function called sni\. Did you mean sin\?/);

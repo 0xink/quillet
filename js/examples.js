@@ -1,10 +1,38 @@
 // The first one is what a new visitor sees.
 export const EXAMPLES = {
-  orbit: `# two blobs that merge; move your pointer
-one = length(x - cos(t) * 0.5, y - sin(t) * 0.5)
-two = length(x - mx, y - my)
-glow = 0.12 / one + 0.12 / two
-smooth(0.55, 0.6, glow)`,
+  cells: `# living chemistry (Gray-Scott). Move your pointer to plant
+# cells, then watch them spread. Restart to clear them.
+# keep = food used up, keep2 = the cells
+food = 1 - past(0, 0)
+cell = past2(0, 0)
+# how much each differs from its neighbours, so it can spread
+lf = -past(0, 0)
+lc = -cell
+repeat 4
+  turn = i * tau / 4
+  sx = floor(cos(turn) + 0.5)
+  sy = floor(sin(turn) + 0.5)
+  cornx = sx - sy
+  corny = sx + sy
+  lf = lf + 0.2 * past(sx, sy) + 0.05 * past(cornx, corny)
+  lc = lc + 0.2 * past2(sx, sy) + 0.05 * past2(cornx, corny)
+end
+# the reaction: cells eat food to make more cells, then die off
+meal = food * cell^2
+feed = 0.035
+death = 0.06
+food = food - lf + feed * (1 - food) - meal
+grown = cell + 0.5 * lc + meal - (feed + death) * cell
+# nothing is planted until the pointer has moved (until then mx and my are exactly 0)
+moved = step(0.000001, abs(mx) + abs(my))
+seed = step(length(x - mx, y - my), 0.035) * moved
+keep = clamp(1 - food, 0, 1)
+keep2 = clamp(max(grown, seed * 0.5), 0, 1)
+# draw membranes and nuclei
+body = smooth(0.1, 0.2, keep2)
+core = smooth(0.24, 0.36, keep2)
+halo = smooth(0.0, 0.5, keep) * 0.12
+halo + body * 0.55 + core * 0.45`,
 
   gyroid: `# a gyroid, sin x cos y + sin y cos z + sin z cos x = 0,
 # cut to a ball and ray marched with its exact gradient
