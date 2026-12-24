@@ -17,13 +17,12 @@ function initial() {
   if (location.hash.startsWith('#c=')) {
     try { return decode(location.hash.slice(3)); } catch { /* a damaged link falls through */ }
   }
-  return localStorage.getItem('quillet.code') ?? EXAMPLES.rings;
+  return localStorage.getItem('quillet.draft') ?? EXAMPLES.orbit;
 }
 
 function update() {
   const lines = code.value.split('\n').length;
   gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
-  localStorage.setItem('quillet.code', code.value);
   try {
     renderer.load(compile(code.value));
     status.textContent = 'ok';
@@ -85,7 +84,8 @@ const row = (name, what) => {
 $('inputs').append(...Object.entries(INPUTS).map(([name, [, what]]) => row(name, what)));
 $('functions').append(...Object.entries(FUNCTIONS).map(([name, [n, , what]]) => row(`${name}(${'abc'.slice(0, n).split('').join(', ')})`, what)));
 
-code.addEventListener('input', update);
+// only what you type is remembered, so picking an example never replaces your own work on the next visit
+code.addEventListener('input', () => { localStorage.setItem('quillet.draft', code.value); update(); });
 code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
 canvas.addEventListener('pointermove', (e) => {
   const box = canvas.getBoundingClientRect(), half = Math.min(box.width, box.height) / 2;
