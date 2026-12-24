@@ -35,7 +35,7 @@ picture stays up while you fix them.
 Loops have a fixed count with a ceiling, and your names never reach the shader, which keeps a shared link from
 doing anything except draw. A link carries the whole program, so there is no server.
 
-No framework, no build step, no dependencies.
+No framework, no build step, no dependencies. The frame rate can be capped at 30 or 60 to keep a laptop quiet.
 
 ## Run it
 ```sh

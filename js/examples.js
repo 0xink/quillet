@@ -13,7 +13,7 @@ seed = pointer
 keep2 = max(grown, seed * 0.5)
 smooth(0.05, 0.2, keep2) * 0.6 + smooth(0.2, 0.4, keep2) * 0.4`,
 
-  mitosis: `# a few cells, then they split and multiply. Your pointer adds more.
+  mitosis: `# one cell, which splits and keeps splitting. Your pointer adds more.
 used = past(0, 0)
 cell = past2(0, 0)
 spread = (past(1, 0) + past(-1, 0) + past(0, 1) + past(0, -1)) / 4 - used
@@ -22,8 +22,8 @@ meal = (1 - used) * cell^2
 keep = used + 0.8 * spread + meal - 0.026 * used
 grown = cell + 0.4 * spread2 + meal - (0.026 + 0.06) * cell
 pointer = step(length(x - mx, y - my), 0.05) * step(0.000001, abs(mx) + abs(my))
-spot = min(length(x / 1.4, y), min(length((x + 0.6) / 1.4, y - 0.35), length((x - 0.6) / 1.4, y + 0.3)))
-start = step(spot, 0.07) * step(t, 0.12)
+spot = length(x / 1.4, y)
+start = step(spot, 0.07) * step(t, 0.08)
 keep = max(keep, start * 0.5)
 seed = max(start, pointer)
 keep2 = max(grown, seed * 0.5)
@@ -55,7 +55,7 @@ spin = 0.2 + 0.2 * sin(t * 0.5)
 psi = y * (1 - round) + spin * log(r)
 line = smooth(0.25, 0.05, abs(fract(psi * 6) - 0.5))
 pulse = 0.4 + 0.6 * sin(x * (1 + round) * 8 - t * 6)^2
-mix(line * pulse, 1, step(r, 0.3))`,
+line * pulse * step(0.3, r)`,
 
   julia: `# a Julia set: z -> z^2 + c
 zx = x * 1.4

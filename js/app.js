@@ -1,5 +1,6 @@
 import { compile, FUNCTIONS, INPUTS } from './compile.js';
 import { EXAMPLES } from './examples.js';
+import { createPacer } from './pace.js';
 import { createRenderer } from './render.js';
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +9,14 @@ const renderer = createRenderer(canvas);
 const mouse = { x: 0, y: 0 };
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let time = 0, last = performance.now();
+const pace = createPacer();
+const CAPS = [
+  [30, '30 fps', 'Cooler and quieter.'],
+  [60, '60 fps', 'Smooth. The default.'],
+  [0, 'No limit', 'As fast as your screen goes.'],
+];
+const savedCap = Number(localStorage.getItem('quillet.fps') ?? 60);
+let cap = CAPS.some(([value]) => value === savedCap) ? savedCap : 60;
 
 // links carry the whole program after the #, so sharing needs no server
 const encode = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -38,6 +47,8 @@ function update() {
 function setCode(text) {
   renderer.forget();
   time = 0;
+  // forget where the pointer last was, so a new program starts untouched until it moves again
+  Object.assign(mouse, { x: 0, y: 0 });
   code.value = text;
   update();
 }
@@ -71,12 +82,20 @@ async function copyLink() {
   status.classList.remove('error');
 }
 
+function setCap(value) {
+  cap = value;
+  localStorage.setItem('quillet.fps', value);
+  $('fps').querySelector(':scope > button').textContent = `${CAPS.find(([v]) => v === value)[1]} ▾`;
+  $('fps').querySelectorAll('.ui-pop button').forEach((b) => b.setAttribute('aria-pressed', Number(b.value) === value));
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!pace(now, cap)) return;
   // capped, so one slow frame cannot skip past anything a program does at the start
   if (playing) time += Math.min(Math.max(now - last, 0) / 1000, 0.05);
   last = now;
-  renderer.draw({ time, mouse, paper: document.documentElement.dataset.theme === 'light', running: playing });
+  renderer.draw({ time, mouse, paper: document.documentElement.dataset.theme === 'light', running: playing, expected: cap ? 1000 / cap : 1000 / 60 });
 }
 
 for (const name of Object.keys(EXAMPLES)) {
@@ -84,6 +103,14 @@ for (const name of Object.keys(EXAMPLES)) {
   button.addEventListener('click', () => setCode(EXAMPLES[name]));
   $('examples').querySelector('.ui-pop').append(button);
 }
+
+for (const [value, label, what] of CAPS) {
+  const button = Object.assign(document.createElement('button'), { className: 'btn', textContent: label, type: 'button', value });
+  button.append(Object.assign(document.createElement('small'), { textContent: what }));
+  button.addEventListener('click', () => setCap(value));
+  $('fps').querySelector('.ui-pop').append(button);
+}
+setCap(cap);
 
 const row = (name, what) => {
   const item = document.createElement('div');
@@ -113,6 +140,7 @@ customElements.whenDefined('command-palette').then(() => {
     ...Object.keys(EXAMPLES).map((name) => ({ title: name, group: 'example', run: () => setCode(EXAMPLES[name]) })),
     { title: playing ? 'Pause' : 'Play', group: 'time', run: togglePlay },
     { title: 'Restart', group: 'time', run: restart },
+    ...CAPS.map(([value, label]) => ({ title: label, group: 'frame rate', run: () => setCap(value) })),
     { title: 'Copy link', group: 'share', run: copyLink },
     { title: 'Save PNG', group: 'share', run: savePng },
     { title: 'Switch light or dark', group: 'view', run: () => document.querySelector('header theme-toggle').toggle() },

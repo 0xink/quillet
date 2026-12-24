@@ -73,12 +73,14 @@ export function createRenderer(canvas) {
     /** Clears everything the program has kept. */
     forget,
 
-    draw({ time, mouse, paper, running }) {
+    /** `expected` is the milliseconds between frames that the chosen frame rate calls for. */
+    draw({ time, mouse, paper, running, expected = 1000 / 60 }) {
       const now = performance.now(), gap = now - before;
       before = now;
-      owed = Math.min(owed + gap / 1000, 2 / 60);
+      // at most four ticks owed, so a stall is not followed by a burst
+      owed = Math.min(owed + gap / 1000, 4 / 60);
       // long gaps are a hidden tab, not a slow program
-      if (gap < 200) late = gap > 22 ? late + 1 : Math.max(0, late - 1);
+      if (gap < 200) late = gap > expected * 1.35 ? late + 1 : Math.max(0, late - 1);
       if (late > 20 && quality > LOWEST) { quality = Math.max(LOWEST, quality * 0.8); late = 0; }
       const scale = Math.min(devicePixelRatio, 1) * quality;
       const w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
@@ -95,9 +97,10 @@ export function createRenderer(canvas) {
         gl.viewport(0, 0, state.width, state.height);
         gl.uniform2f(uniforms.uSize, state.width, state.height);
         gl.uniform1f(uniforms.uStep, 1);
-        const tick = running && owed > 1 / 63;
-        if (tick) owed = Math.max(0, owed - 1 / 60);
-        for (let i = 0; tick && i < STEPS; i++) {
+        // a 30 fps cap means two ticks a frame, so things grow at the same speed
+        let ticks = 0;
+        for (; running && owed > 1 / 63; ticks++) owed = Math.max(0, owed - 1 / 60);
+        for (let i = 0; i < ticks * STEPS; i++) {
           const [from, to] = state.sides;
           gl.bindTexture(gl.TEXTURE_2D, from.texture);
           gl.bindFramebuffer(gl.FRAMEBUFFER, to.target);
