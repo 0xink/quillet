@@ -26,7 +26,7 @@ function initial() {
   if (location.hash.startsWith('#c=')) {
     try { return decode(location.hash.slice(3)); } catch { /* a damaged link falls through */ }
   }
-  return localStorage.getItem('quillet.draft') ?? EXAMPLES.marble;
+  return EXAMPLES.marble;
 }
 
 function update() {
@@ -112,6 +112,11 @@ for (const [value, label, what] of CAPS) {
 }
 setCap(cap);
 
+const mine = Object.assign(document.createElement('button'), { className: 'btn', textContent: 'my last edit', type: 'button' });
+mine.hidden = localStorage.getItem('quillet.draft') === null;
+mine.addEventListener('click', () => setCode(localStorage.getItem('quillet.draft')));
+$('examples').querySelector('.ui-pop').append(mine);
+
 const row = (name, what) => {
   const item = document.createElement('div');
   item.append(Object.assign(document.createElement('code'), { textContent: name }), ` ${what}`);
@@ -120,8 +125,12 @@ const row = (name, what) => {
 $('inputs').append(...Object.entries(INPUTS).map(([name, [, what]]) => row(name, what)));
 $('functions').append(...Object.entries(FUNCTIONS).map(([name, [n, , what]]) => row(`${name}(${'abc'.slice(0, n).split('').join(', ')})`, what)));
 
-// only what you type is remembered, so picking an example never replaces your own work on the next visit
-code.addEventListener('input', () => { localStorage.setItem('quillet.draft', code.value); update(); });
+// only what you type is remembered. The page opens on an example, and your last edit waits in the Examples menu
+code.addEventListener('input', () => {
+  localStorage.setItem('quillet.draft', code.value);
+  mine.hidden = false;
+  update();
+});
 code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
 canvas.addEventListener('pointermove', (e) => {
   const box = canvas.getBoundingClientRect(), half = Math.min(box.width, box.height) / 2;
@@ -148,8 +157,5 @@ customElements.whenDefined('command-palette').then(() => {
 });
 
 if (!playing) $('play').textContent = 'Play';
-// the title screen is a window onto the canvas, so give it something already moving
-const shared = location.hash.startsWith('#c=');
-setCode(shared ? initial() : EXAMPLES.marble);
-if (!shared) document.addEventListener('enter', () => setCode(initial()), { once: true });
+setCode(initial());
 requestAnimationFrame(frame);

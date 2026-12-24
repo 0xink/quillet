@@ -30,6 +30,7 @@ details h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; 
 .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); color: var(--dim); }
 code { font: inherit; color: var(--text); }
 
+.ui-pop [hidden] { display: none; }
 .ui-pop button[aria-pressed="true"] { border-color: var(--text) !important; }
 
 #stage { position: relative; min-width: 0; min-height: 0; }
