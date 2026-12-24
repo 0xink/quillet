@@ -37,6 +37,7 @@ function update() {
 // a new program starts with a clean memory; editing one keeps it, so you can tweak a living thing
 function setCode(text) {
   renderer.forget();
+  time = 0;
   code.value = text;
   update();
 }
@@ -72,7 +73,8 @@ async function copyLink() {
 
 function frame(now) {
   requestAnimationFrame(frame);
-  if (playing) time += (now - last) / 1000;
+  // capped, so one slow frame cannot skip past anything a program does at the start
+  if (playing) time += Math.min(Math.max(now - last, 0) / 1000, 0.05);
   last = now;
   renderer.draw({ time, mouse, paper: document.documentElement.dataset.theme === 'light', running: playing });
 }

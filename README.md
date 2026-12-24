@@ -24,8 +24,8 @@ smooth(0.02, 0, abs(r - petals)) + smooth(0.14, 0.12, r)
 | Memory | name a value `keep` or `keep2` and read it next step with `past(dx, dy)` or `past2(dx, dy)` |
 | Also | `name = ...` on earlier lines, `#` comments |
 
-The examples go further: living cells from a reaction-diffusion model, a ray-marched gyroid, flow around an airfoil, a phased antenna array, Julia and
-Mandelbrot sets.
+The examples include cells that multiply, a ray-marched gyroid, air round a spinning cylinder, a phased antenna
+array, and Julia and Mandelbrot sets.
 
 ## How it works
 Your program is split into tokens, parsed, checked and turned into a fragment shader, so the graphics card does

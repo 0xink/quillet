@@ -63,7 +63,8 @@ float q_past(float dx, float dy) { return q_state(dx, dy).r; }
 float q_past2(float dx, float dy) { return q_state(dx, dy).g; }
 float q_hash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
 float q_noise(float x, float y) {
-  vec2 c = floor(vec2(x, y)), f = fract(vec2(x, y));
+  // f comes from c, so the two can never disagree at a boundary (that shows up as a thin line)
+  vec2 q = vec2(x, y), c = floor(q), f = q - c;
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(q_hash(c), q_hash(c + vec2(1, 0)), f.x), mix(q_hash(c + vec2(0, 1)), q_hash(c + 1.0), f.x), f.y);
 }`;

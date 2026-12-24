@@ -2,14 +2,17 @@
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID << 1 & 2, gl_VertexID & 2) * 2.0 - 1.0, 0.0, 1.0); }`;
 
-// the simulation runs on its own small grid, several steps for every frame shown
-const GRID = 240;
-const STEPS = 12;
+// the simulation runs on its own small grid: STEPS steps, 60 times a second, whatever the screen's refresh rate
+const GRID = 180;
+const STEPS = 8;
+// if frames keep arriving late, draw fewer pixels, down to this share of full size
+const LOWEST = 0.5;
 
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
   if (!gl) throw new Error('This page needs WebGL2, which this browser does not offer.');
   let program = null, uniforms = {}, memory = false;
+  let quality = 1, late = 0, before = 0, owed = 0;
   // two copies of the state: each step reads one and writes the other
   let state = null;
   const floats = gl.getExtension('EXT_color_buffer_float');
@@ -60,6 +63,8 @@ export function createRenderer(canvas) {
       gl.deleteProgram(program);
       program = next;
       gl.useProgram(program);
+      quality = 1;
+      late = 0;
       memory = fragment.includes('#define MEMORY');
       if (memory && !floats) throw new Error('This graphics card cannot run programs that use keep.');
       for (const name of ['uSize', 'uMouse', 'uTime', 'uPaper', 'uStep', 'uState']) uniforms[name] = gl.getUniformLocation(program, name);
@@ -69,7 +74,13 @@ export function createRenderer(canvas) {
     forget,
 
     draw({ time, mouse, paper, running }) {
-      const scale = Math.min(devicePixelRatio, 1.5);
+      const now = performance.now(), gap = now - before;
+      before = now;
+      owed = Math.min(owed + gap / 1000, 2 / 60);
+      // long gaps are a hidden tab, not a slow program
+      if (gap < 200) late = gap > 22 ? late + 1 : Math.max(0, late - 1);
+      if (late > 20 && quality > LOWEST) { quality = Math.max(LOWEST, quality * 0.8); late = 0; }
+      const scale = Math.min(devicePixelRatio, 1) * quality;
       const w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
       if (!program || !w || !h) return;
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -84,7 +95,9 @@ export function createRenderer(canvas) {
         gl.viewport(0, 0, state.width, state.height);
         gl.uniform2f(uniforms.uSize, state.width, state.height);
         gl.uniform1f(uniforms.uStep, 1);
-        for (let i = 0; running && i < STEPS; i++) {
+        const tick = running && owed > 1 / 63;
+        if (tick) owed = Math.max(0, owed - 1 / 60);
+        for (let i = 0; tick && i < STEPS; i++) {
           const [from, to] = state.sides;
           gl.bindTexture(gl.TEXTURE_2D, from.texture);
           gl.bindFramebuffer(gl.FRAMEBUFFER, to.target);
