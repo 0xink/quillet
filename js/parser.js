@@ -5,8 +5,9 @@ import { lex } from './lexer.js';
 const POWER = { '<': 1, '>': 1, '+': 2, '-': 2, '*': 3, '/': 3, '%': 3, '^': 5 };
 const UNARY = 4; // binds tighter than * but looser than ^, so -x^2 is -(x^2)
 const MAX_DEPTH = 100;
+const MAX_NESTING = 2;
 
-/** Source text to a list of statements: { name, value } assignments and one final bare expression. */
+/** Source text to a list of statements: { name, value } lines and { count, body } repeats. */
 export function parse(source) {
   const tokens = lex(source);
   let at = 0, depth = 0;
@@ -52,14 +53,37 @@ export function parse(source) {
     return { kind: 'call', name: token.text, args, line, col };
   }
 
-  const statements = [];
-  while (peek().type !== 'end') {
-    if (peek().type === 'newline') { next(); continue; }
-    const { line, col } = peek();
-    const name = peek().type === 'name' && peek(1).text === '=' ? next().text : null;
-    if (name) next();
-    statements.push({ name, value: expression(), line, col });
-    if (peek().type !== 'end' && peek().type !== 'newline') fail(`Expected the line to end here, found ${describe(peek())}`);
+  // a block runs until "end" (inside a repeat) or the end of the program
+  function block(nesting, opener) {
+    const statements = [];
+    for (;;) {
+      if (peek().type === 'newline') { next(); continue; }
+      if (peek().type === 'end') {
+        if (opener) fail('This repeat needs an "end"', opener);
+        return statements;
+      }
+      if (peek().text === 'end') {
+        if (!opener) fail('There is no repeat for this "end" to close');
+        next();
+        return statements;
+      }
+      const { line, col } = peek();
+      if (peek().text === 'repeat') {
+        const word = next();
+        const count = next();
+        if (count.type !== 'number' || !Number.isInteger(Number(count.text)) || Number(count.text) < 1) {
+          fail('repeat needs a whole number, such as: repeat 20', count);
+        }
+        if (nesting === MAX_NESTING) fail(`repeat can only be nested ${MAX_NESTING} deep`, word);
+        statements.push({ count: Number(count.text), body: block(nesting + 1, word), line, col });
+      } else {
+        const name = peek().type === 'name' && peek(1).text === '=' ? next().text : null;
+        if (name) next();
+        statements.push({ name, value: expression(), line, col });
+      }
+      if (peek().type !== 'end' && peek().type !== 'newline') fail(`Expected the line to end here, found ${describe(peek())}`);
+    }
   }
-  return statements;
+
+  return block(0, null);
 }

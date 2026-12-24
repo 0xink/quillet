@@ -18,17 +18,21 @@ smooth(0.02, 0, abs(r - petals)) + smooth(0.14, 0.12, r)
 | | |
 |---|---|
 | Inputs | `x y` position, `r a` distance and angle from the centre, `t` seconds, `mx my` pointer, `pi tau` |
-| Functions | `sin cos abs floor fract sqrt min max step length noise smooth mix clamp` |
+| Functions | `sin cos atan exp log abs floor fract sqrt min max step length noise smooth mix clamp` |
 | Operators | `+ - * / % ^ < >` |
+| Loops | `repeat 20` … `end`, with `i` counting the turns |
 | Also | `name = ...` on earlier lines, `#` comments |
+
+The examples go further: a ray-marched gyroid, flow around an airfoil, a phased antenna array, Julia and
+Mandelbrot sets.
 
 ## How it works
 Your program is split into tokens, parsed, checked and turned into a fragment shader, so the graphics card does
 the drawing. Mistakes are reported with a line, a column and a guess at what you meant, and the last working
 picture stays up while you fix them.
 
-There are no loops, and your names never reach the shader, which keeps a shared link from doing anything except
-draw. A link carries the whole program, so there is no server.
+Loops have a fixed count with a ceiling, and your names never reach the shader, which keeps a shared link from
+doing anything except draw. A link carries the whole program, so there is no server.
 
 No framework, no build step, no dependencies.
 

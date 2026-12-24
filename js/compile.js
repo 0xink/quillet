@@ -18,6 +18,9 @@ export const INPUTS = {
 export const FUNCTIONS = {
   sin: [1, 'sin', 'wave'],
   cos: [1, 'cos', 'wave, a quarter turn ahead'],
+  atan: [2, 'q_atan', 'angle of the point (up, across)'],
+  exp: [1, 'q_exp', 'grow exponentially'],
+  log: [1, 'q_log', 'natural logarithm'],
   abs: [1, 'abs', 'drop the minus sign'],
   floor: [1, 'floor', 'round down'],
   fract: [1, 'fract', 'what is left after rounding down'],
@@ -35,6 +38,9 @@ export const FUNCTIONS = {
 // GLSL leaves some cases undefined, and graphics cards disagree about them. These pin them down.
 const HELPERS = `
 float q_sqrt(float v) { return sqrt(max(v, 0.0)); }
+float q_atan(float u, float v) { return u == 0.0 && v == 0.0 ? 0.0 : atan(u, v); }
+float q_exp(float v) { return exp(min(v, 60.0)); }
+float q_log(float v) { return v > 0.0 ? log(v) : -60.0; }
 float q_length(float a, float b) { return length(vec2(a, b)); }
 float q_mod(float a, float b) { return b == 0.0 ? 0.0 : mod(a, b); }
 float q_div(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
@@ -54,6 +60,10 @@ float q_noise(float x, float y) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(q_hash(c), q_hash(c + vec2(1, 0)), f.x), mix(q_hash(c + vec2(0, 1)), q_hash(c + 1.0), f.x), f.y);
 }`;
+
+// a shared link must never be able to freeze someone's graphics card
+const MAX_STEPS = 300;
+const RESERVED = ['i', 'repeat', 'end'];
 
 const has = (table, key) => Object.prototype.hasOwnProperty.call(table, key);
 
@@ -82,11 +92,14 @@ function glslNumber({ value, line, col }) {
 }
 
 export function compile(source) {
-  if (source.length > 4000) throw new QuilletError('Programs are limited to 4000 characters for now', 1, 1);
+  if (source.length > 6000) throw new QuilletError('Programs are limited to 6000 characters for now', 1, 1);
   const program = parse(source);
   // user names never reach GLSL: each becomes v0, v1, ... so they cannot collide with its keywords
   const variables = new Map();
+  const hoisted = []; // names first set inside a repeat still have to outlive it
   const body = [];
+  const loops = [];
+  let steps = 0;
 
   function emit(node) {
     const fail = (message) => { throw new QuilletError(message, node.line, node.col); };
@@ -97,6 +110,7 @@ export function compile(source) {
         return `(-${emit(node.value)})`;
       case 'name': {
         if (variables.has(node.name)) return variables.get(node.name);
+        if (node.name === 'i') return loops.length ? `float(${loops.at(-1)})` : fail('i counts the turns, so it only works inside repeat');
         if (has(INPUTS, node.name)) return INPUTS[node.name][0];
         if (has(FUNCTIONS, node.name)) fail(`${node.name} is a function, so it needs brackets`);
         return fail(`I don't know what "${node.name}" is${suggest(node.name, [...variables.keys(), ...Object.keys(INPUTS)])}`);
@@ -119,25 +133,52 @@ export function compile(source) {
     }
   }
 
-  if (!program.length) throw new QuilletError('Write something to draw, such as: x', 1, 1);
-  program.forEach((statement, i) => {
-    const { name, value, line, col } = statement;
-    const last = i === program.length - 1;
-    if (!name) {
-      if (!last) throw new QuilletError('Only the last line is drawn. Give this one a name, such as a = ...', line, col);
-      body.push(`float picture = ${emit(value)};`);
-      return;
+  function assign({ name, value, line, col }) {
+    if (has(INPUTS, name) || has(FUNCTIONS, name) || RESERVED.includes(name)) {
+      throw new QuilletError(`${name} is built in, so pick another name`, line, col);
     }
-    if (has(INPUTS, name) || has(FUNCTIONS, name)) throw new QuilletError(`${name} is built in, so pick another name`, line, col);
-    const code = emit(value); // before declaring, so "a = a + 1" needs an earlier a
-    const known = variables.get(name);
-    if (known) body.push(`${known} = ${code};`);
-    else {
-      variables.set(name, `v${variables.size}`);
-      body.push(`float ${variables.get(name)} = ${code};`);
+    const code = emit(value); // before declaring, so "n = n + 1" needs an earlier n
+    let known = variables.get(name);
+    if (!known) {
+      known = `v${variables.size}`;
+      variables.set(name, known);
+      if (!loops.length) return body.push(`float ${known} = ${code};`);
+      hoisted.push(`float ${known} = 0.0;`);
     }
-    if (last) body.push(`float picture = ${variables.get(name)};`);
-  });
+    body.push(`${known} = ${code};`);
+  }
+
+  function run(statement, turns) {
+    const { name, count, line, col } = statement;
+    if (count) {
+      const total = turns * count;
+      if (total > MAX_STEPS || steps + total > MAX_STEPS * 2) {
+        throw new QuilletError(`That is too many turns: the limit is ${MAX_STEPS}`, line, col);
+      }
+      steps += total;
+      const counter = `k${loops.length}`;
+      body.push(`for (int ${counter} = 0; ${counter} < ${count}; ${counter}++) {`);
+      loops.push(counter);
+      statement.body.forEach((inner) => run(inner, total));
+      loops.pop();
+      body.push('}');
+    } else if (name) {
+      assign(statement);
+    } else {
+      throw new QuilletError('Only the last line is drawn. Give this one a name, such as n = ...', line, col);
+    }
+  }
+
+  const final = program.at(-1);
+  if (!final) throw new QuilletError('Write something to draw, such as: x', 1, 1);
+  if (final.count) throw new QuilletError('Finish with a line that says what to draw', final.line, final.col);
+  program.slice(0, -1).forEach((statement) => run(statement, 1));
+  if (final.name) {
+    assign(final);
+    body.push(`float picture = ${variables.get(final.name)};`);
+  } else {
+    body.push(`float picture = ${emit(final.value)};`);
+  }
 
   return `#version 300 es
 precision highp float;
@@ -148,7 +189,7 @@ ${HELPERS}
 
 void main() {
   vec2 p = (gl_FragCoord.xy * 2.0 - uSize) / min(uSize.x, uSize.y);
-  ${body.join('\n  ')}
+  ${[...hoisted, ...body].join('\n  ')}
   float ink = clamp(picture, 0.0, 1.0);
   // on white paper the same number is how dark the ink is
   colour = vec4(vec3(mix(ink, 1.0 - ink, uPaper)), 1.0);

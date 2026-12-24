@@ -32,6 +32,23 @@ test('division and powers go through the safe helpers', () => {
   assert.match(picture('x / y ^ 2 % 3'), /q_mod\(q_div\(p\.x, q_pow\(p\.y, 2\.0\)\), 3\.0\)/);
 });
 
+test('repeat becomes a bounded loop, and its names survive it', () => {
+  const out = picture('repeat 3\n  n = i * 2\nend\nn');
+  assert.match(out, /float v0 = 0\.0;[\s\S]*for \(int k0 = 0; k0 < 3; k0\+\+\) \{[\s\S]*v0 = \(float\(k0\) \* 2\.0\);/);
+});
+
+test('loops cannot run away with the graphics card', () => {
+  const says = (src, message) => assert.throws(() => compile(src), { message }, src);
+  says('repeat 1000\nn = 1\nend\nx', /too many turns/);
+  says('repeat 30\nrepeat 30\nn = 1\nend\nend\nx', /too many turns/);
+  says('repeat 2.5\nend\nx', /whole number/);
+  says('repeat 2\nn = 1', /needs an "end"/);
+  says('end', /no repeat/);
+  says('repeat 2\nx\nend\nx', /Only the last line/);
+  says('i', /only works inside repeat/);
+  says('repeat 2\nn = 1\nend', /Finish with a line/);
+});
+
 test('mistakes are explained', () => {
   const says = (src, message) => assert.throws(() => compile(src), { message }, src);
   says('sni(x)', /no function called sni\. Did you mean sin\?/);
