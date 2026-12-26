@@ -9,6 +9,9 @@ void main() {
 // STEPS steps, 60 times a second, whatever the screen's refresh rate
 const GRID = 180;
 const STEPS = 8;
+const TICK = 1 / 60;
+// a little under a tick, so a frame that arrives a hair early still gets one
+const TICK_DUE = 1 / 63;
 // if frames keep arriving late, draw fewer pixels, down to this share of full size
 const LOWEST = 0.5;
 
@@ -140,7 +143,7 @@ export function createRenderer(canvas, restored) {
     forget,
 
     /** `expected` is the milliseconds between frames that the chosen frame rate calls for. */
-    draw({ time, mouse, paper, running, expected = 1000 / 60 }) {
+    draw({ time, mouse, paper, running, expected }) {
       const now = performance.now();
       const gap = now - before;
       before = now;
@@ -173,7 +176,10 @@ export function createRenderer(canvas, restored) {
         gl.uniform1f(uniforms.uStep, 1);
         // a 30 fps cap means two ticks a frame, so things grow at the same speed
         let ticks = 0;
-        for (; running && owed > 1 / 63; ticks++) owed = Math.max(0, owed - 1 / 60);
+        while (running && owed > TICK_DUE) {
+          owed = Math.max(0, owed - TICK);
+          ticks++;
+        }
         for (let i = 0; i < ticks * STEPS; i++) {
           const [from, to] = state.sides;
           gl.bindTexture(gl.TEXTURE_2D, from.texture);

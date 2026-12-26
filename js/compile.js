@@ -75,6 +75,8 @@ float q_noise(float x, float y) {
 // A shared link runs as soon as it opens,
 // so both the turns and the total work per pixel are capped.
 const MAX_STEPS = 300;
+// and for all the loops of a program together
+const MAX_TOTAL_STEPS = 600;
 // work is roughly one unit per operation. The heaviest example needs about 4,500
 const MAX_WORK = 12000;
 // a simulation runs its program many times a frame, so each run gets less
@@ -192,9 +194,11 @@ export function compile(source) {
     turnsNow = turns;
     if (count) {
       const total = turns * count;
-      if (total > MAX_STEPS || steps + total > MAX_STEPS * 2) {
-        throw new QuilletError(`That is too many turns: the limit is ${MAX_STEPS}`, line, col);
-      }
+      const tooMany = (limit) => {
+        throw new QuilletError(`That is too many turns: ${limit}`, line, col);
+      };
+      if (total > MAX_STEPS) tooMany(`the limit is ${MAX_STEPS}`);
+      if (steps + total > MAX_TOTAL_STEPS) tooMany(`all loops together get ${MAX_TOTAL_STEPS}`);
       steps += total;
       const counter = `k${loops.length}`;
       body.push(`for (int ${counter} = 0; ${counter} < ${count}; ${counter}++) {`);

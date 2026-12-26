@@ -5,7 +5,7 @@ export const encode = (text) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
-/** Throws if the text was cut short or changed into something that is not a program. */
+/** Throws on invalid base64 or invalid UTF-8. A link cut between characters still decodes. */
 export function decode(text) {
   const bytes = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
     c.charCodeAt(0),

@@ -46,6 +46,8 @@ test('loops cannot run away with the graphics card', () => {
   const says = (src, message) => assert.throws(() => compile(src), { message }, src);
   says('repeat 1000\nn = 1\nend\nx', /too many turns/);
   says('repeat 30\nrepeat 30\nn = 1\nend\nend\nx', /too many turns/);
+  says('repeat 250\nn = 1\nend\n'.repeat(3) + 'x', /all loops together get 600/);
+  says('repeat 400\nn = 1\nend\nx', /the limit is 300/);
   says('repeat 2.5\nend\nx', /whole number/);
   says('repeat 2\nn = 1', /needs an "end"/);
   says('end', /no repeat/);

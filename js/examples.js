@@ -4,7 +4,8 @@ export const EXAMPLES = {
 wx = noise(x * 2 + t * 0.15, y * 2)
 wy = noise(x * 2 + 5, y * 2 - t * 0.1)
 f = noise(x * 3 + wx * 4, y * 3 + wy * 4)
-smooth(0.2, 0.8, f) * 0.6 + (1 - abs(sin(f * 16)))^6 * 0.7`,
+veins = (1 - abs(sin(f * 16)))^6
+smooth(0.2, 0.8, f) * 0.6 + veins * 0.7`,
 
   cells: `# move your pointer to plant cells. Restart clears them.
 used = past(0, 0)

@@ -9,7 +9,7 @@ test('a program survives the trip through a link', () => {
   assert.match(encode(source), /^[A-Za-z0-9_-]+$/);
 });
 
-test('a damaged link is refused', () => {
+test('bad base64 and half a character are refused', () => {
   assert.throws(() => decode('%%%'));
   assert.throws(() => decode(encode('\u03c0').slice(0, 2)));
 });
