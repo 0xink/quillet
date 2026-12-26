@@ -38,15 +38,10 @@ class SplashScreen extends HTMLElement {
     g.globalCompositeOperation = 'source-atop';
     const k = Math.max(w / art.width, h / art.height);
     const box = [(w - art.width * k) / 2, (h - art.height * k) / 2, art.width * k, art.height * k];
-    // glyphs are thin: add 1px-offset copies to embolden them
     g.drawImage(art, ...box);
     g.globalCompositeOperation = dark ? 'lighter' : 'multiply';
-    g.save();
-    g.beginPath();
-    g.rect(0, 0, w, h);
-    g.clip();
+    // glyphs are thin: add 1px-offset copies to embolden them
     for (const [dx, dy] of [[1, 0], [0, 1]]) g.drawImage(art, box[0] + dx, box[1] + dy, box[2], box[3]);
-    g.restore();
     // "lighter"/"multiply" paint outside the letters too: cut back to the letter shapes
     g.globalCompositeOperation = 'destination-in';
     g.fillStyle = '#000';

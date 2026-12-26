@@ -34,3 +34,6 @@ select.btn:hover { background: var(--bg); color: var(--text); border-color: var(
 .btn:active { translate: 0 1px; }
 .btn:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
 .btn kbd { background: none; color: inherit; border-color: currentColor; }
+
+/* View transition: no default cross-fade, the theme toggle animates the reveal itself. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
