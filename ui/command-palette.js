@@ -42,15 +42,19 @@ class CommandPalette extends HTMLElement {
   }
 
   filter() {
-    const [, text, num] = this.input.value.toLowerCase().match(/^(.*?)\s*(-?\d*\.?\d+)?$/);
-    this.value = num === undefined ? undefined : Number(num);
-    const words = text.split(/\s+/).filter(Boolean);
-    this.shown = this.all
-      .filter((c) => {
+    const typed = this.input.value.toLowerCase();
+    const [, text, num] = typed.match(/^(.*?)(?:(?:^|\s+)(-?\d*\.?\d+))?$/);
+    const search = (query) => {
+      const words = query.split(/\s+/).filter(Boolean);
+      return this.all.filter((c) => {
         const hay = `${c.group} ${c.title}`.toLowerCase();
-        return words.every((w) => hay.includes(w)) && (this.value === undefined || c.number);
-      })
-      .slice(0, 60);
+        return words.every((w) => hay.includes(w));
+      });
+    };
+    // trailing digits are a value if a command takes one, and otherwise part of a name
+    const takingValue = num === undefined ? [] : search(text).filter((c) => c.number);
+    this.value = takingValue.length ? Number(num) : undefined;
+    this.shown = (takingValue.length ? takingValue : search(typed)).slice(0, 60);
     this.list.replaceChildren(
       ...this.shown.map((c, i) => {
         const li = document.createElement('li');
