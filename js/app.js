@@ -7,7 +7,7 @@ import { createRenderer } from './render.js';
 
 const $ = (id) => document.getElementById(id);
 const code = $('code'), gutter = $('gutter'), status = $('status'), canvas = $('out');
-const renderer = createRenderer(canvas);
+const renderer = createRenderer(canvas, () => update());
 const mouse = { x: 0, y: 0 };
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let time = 0, last = performance.now();

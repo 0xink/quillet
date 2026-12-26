@@ -8,15 +8,16 @@ const STEPS = 8;
 // if frames keep arriving late, draw fewer pixels, down to this share of full size
 const LOWEST = 0.5;
 
-export function createRenderer(canvas) {
+/** `restored` is called when the browser gives the graphics context back, so the program can be loaded again. */
+export function createRenderer(canvas, restored) {
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
   if (!gl) throw new Error('This page needs WebGL2, which this browser does not offer.');
   let program = null, uniforms = {}, memory = false;
   let quality = 1, late = 0, before = 0, owed = 0;
   // two copies of the state: each step reads one and writes the other
   let state = null;
-  const floats = gl.getExtension('EXT_color_buffer_float');
-  const format = gl.getExtension('OES_texture_float_linear') ? [gl.RGBA32F, gl.FLOAT] : [gl.RGBA16F, gl.HALF_FLOAT];
+  let floats = gl.getExtension('EXT_color_buffer_float');
+  let format = gl.getExtension('OES_texture_float_linear') ? [gl.RGBA32F, gl.FLOAT] : [gl.RGBA16F, gl.HALF_FLOAT];
 
   function createState(width, height) {
     const sides = [0, 1].map(() => {
@@ -67,9 +68,18 @@ export function createRenderer(canvas) {
     return shader;
   }
 
+  // phones take the context away from background tabs; without preventDefault it never comes back
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); program = state = null; });
+  canvas.addEventListener('webglcontextrestored', () => {
+    floats = gl.getExtension('EXT_color_buffer_float');
+    format = gl.getExtension('OES_texture_float_linear') ? [gl.RGBA32F, gl.FLOAT] : [gl.RGBA16F, gl.HALF_FLOAT];
+    restored();
+  });
+
   return {
     /** Swaps in a new program. The old one keeps running if this one fails. */
     load(fragment) {
+      if (gl.isContextLost()) return;
       const keeps = fragment.includes('#define MEMORY');
       if (keeps && !floats) throw new Error('This graphics card cannot run programs that use keep.');
       const next = gl.createProgram();
