@@ -29,7 +29,8 @@ smooth(0.02, 0, abs(r - petals)) + smooth(0.14, 0.12, r)
 | Also | `name = ...` on earlier lines, `#` comments |
 
 The examples include cells that multiply, a ray-marched gyroid, warped noise like marble, a phased antenna
-array, and Julia and Mandelbrot sets.
+array, and Julia and Mandelbrot sets. It always opens on an example, and your last two edits wait in the Examples
+menu. They're only saved in your browser.
 
 ## How it works
 Your program is split into tokens, parsed, checked and turned into a fragment shader, so the graphics card does
@@ -45,9 +46,9 @@ No framework, no build step, no dependencies. The frame rate can be capped at 30
 ## Run it
 ```sh
 python3 tools/serve.py   # http://localhost:8000
-node --test              # unit tests
+node --test              # tests
 ```
-Needs WebGL2.
+Needs WebGL2. The shader test also needs `glslangValidator`, and is skipped without it.
 
 ## Where it is
 Early. It draws in one brightness channel only: no colour, shapes or layers yet. Tested in Firefox.
