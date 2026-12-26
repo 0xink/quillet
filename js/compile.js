@@ -1,4 +1,5 @@
-// Turns a parsed program into a GLSL fragment shader. Every value is a number; the last line is brightness.
+// Turns a parsed program into a GLSL fragment shader.
+// Every value is a number, and the last line is the brightness.
 import { QuilletError } from './error.js';
 import { parse } from './parser.js';
 
@@ -66,10 +67,13 @@ float q_noise(float x, float y) {
   // f comes from c, so the two can never disagree at a boundary (that shows up as a thin line)
   vec2 q = vec2(x, y), c = floor(q), f = q - c;
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(q_hash(c), q_hash(c + vec2(1, 0)), f.x), mix(q_hash(c + vec2(0, 1)), q_hash(c + 1.0), f.x), f.y);
+  float below = mix(q_hash(c), q_hash(c + vec2(1, 0)), f.x);
+  float above = mix(q_hash(c + vec2(0, 1)), q_hash(c + 1.0), f.x);
+  return mix(below, above, f.y);
 }`;
 
-// A shared link runs as soon as it opens, so both the turns and the total work per pixel are capped.
+// A shared link runs as soon as it opens,
+// so both the turns and the total work per pixel are capped.
 const MAX_STEPS = 300;
 // work is roughly one unit per operation. The heaviest example needs about 4,500
 const MAX_WORK = 12000;
@@ -80,14 +84,20 @@ const RESERVED = ['i', 'repeat', 'end'];
 
 const has = (table, key) => Object.prototype.hasOwnProperty.call(table, key);
 
-// how many typing slips turn one word into another (a swapped pair counts as one), for "did you mean"
+// for "did you mean": how many typing slips turn one word into another.
+// A swapped pair counts as one.
 function distance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   d[0] = [...Array(b.length + 1).keys()];
   for (let i = 1; i <= a.length; i++) {
     for (let j = 1; j <= b.length; j++) {
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] !== b[j - 1]));
-      if (a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      d[i][j] = Math.min(
+        d[i - 1][j] + 1,
+        d[i][j - 1] + 1,
+        d[i - 1][j - 1] + (a[i - 1] !== b[j - 1]),
+      );
+      if (a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
     }
   }
   return d[a.length][b.length];
@@ -105,19 +115,25 @@ function glslNumber({ value, line, col }) {
 }
 
 export function compile(source) {
-  if (source.length > 6000) throw new QuilletError('Programs are limited to 6000 characters for now', 1, 1);
+  if (source.length > 6000)
+    throw new QuilletError('Programs are limited to 6000 characters for now', 1, 1);
   const program = parse(source);
   // user names never reach GLSL: each becomes v0, v1, ... so they cannot collide with its keywords
   const variables = new Map();
   const hoisted = []; // names first set inside a repeat still have to outlive it
   const body = [];
   const loops = [];
-  let steps = 0, work = 0, turnsNow = 1;
+  let steps = 0;
+  let work = 0;
+  let turnsNow = 1;
 
   function emit(node) {
-    const fail = (message) => { throw new QuilletError(message, node.line, node.col); };
+    const fail = (message) => {
+      throw new QuilletError(message, node.line, node.col);
+    };
     work += turnsNow * (COSTS[node.name] && node.kind === 'call' ? COSTS[node.name] : 1);
-    if (work > MAX_WORK) fail('This is too much work for every pixel: use fewer turns or a shorter loop');
+    if (work > MAX_WORK)
+      fail('This is too much work for every pixel: use fewer turns or a shorter loop');
     switch (node.kind) {
       case 'number':
         return glslNumber(node);
@@ -125,15 +141,23 @@ export function compile(source) {
         return `(-${emit(node.value)})`;
       case 'name': {
         if (variables.has(node.name)) return variables.get(node.name);
-        if (node.name === 'i') return loops.length ? `float(${loops.at(-1)})` : fail('i counts the turns, so it only works inside repeat');
+        if (node.name === 'i')
+          return loops.length
+            ? `float(${loops.at(-1)})`
+            : fail('i counts the turns, so it only works inside repeat');
         if (has(INPUTS, node.name)) return INPUTS[node.name][0];
         if (has(FUNCTIONS, node.name)) fail(`${node.name} is a function, so it needs brackets`);
-        return fail(`I don't know what "${node.name}" is${suggest(node.name, [...variables.keys(), ...Object.keys(INPUTS)])}`);
+        const known = [...variables.keys(), ...Object.keys(INPUTS)];
+        return fail(`I don't know what "${node.name}" is${suggest(node.name, known)}`);
       }
       case 'call': {
-        if (!has(FUNCTIONS, node.name)) fail(`There is no function called ${node.name}${suggest(node.name, Object.keys(FUNCTIONS))}`);
+        if (!has(FUNCTIONS, node.name))
+          fail(
+            `There is no function called ${node.name}${suggest(node.name, Object.keys(FUNCTIONS))}`,
+          );
         const [count, glsl] = FUNCTIONS[node.name];
-        if (node.args.length !== count) fail(`${node.name} takes ${count} input${count > 1 ? 's' : ''}, not ${node.args.length}`);
+        if (node.args.length !== count)
+          fail(`${node.name} takes ${count} input${count > 1 ? 's' : ''}, not ${node.args.length}`);
         return `${glsl}(${node.args.map(emit).join(', ')})`;
       }
       default: {
@@ -181,13 +205,18 @@ export function compile(source) {
     } else if (name) {
       assign(statement);
     } else {
-      throw new QuilletError('Only the last line is drawn. Give this one a name, such as n = ...', line, col);
+      throw new QuilletError(
+        'Only the last line is drawn. Give this one a name, such as n = ...',
+        line,
+        col,
+      );
     }
   }
 
   const final = program.at(-1);
   if (!final) throw new QuilletError('Write something to draw, such as: x', 1, 1);
-  if (final.count) throw new QuilletError('Finish with a line that says what to draw', final.line, final.col);
+  if (final.count)
+    throw new QuilletError('Finish with a line that says what to draw', final.line, final.col);
   program.slice(0, -1).forEach((statement) => run(statement, 1));
   turnsNow = 1;
   if (final.name) {
@@ -201,9 +230,14 @@ export function compile(source) {
   const [kept, kept2] = ['keep', 'keep2'].map((name) => variables.get(name) ?? '0.0');
   const memory = variables.has('keep') || variables.has('keep2');
   if (memory && work > MAX_WORK_MEMORY) {
-    throw new QuilletError('This is too much work for a program that uses keep: make it smaller', final.line, final.col);
+    throw new QuilletError(
+      'This is too much work for a program that uses keep: make it smaller',
+      final.line,
+      final.col,
+    );
   }
 
+  const bounded = (value) => `clamp(${value}, -1000.0, 1000.0)`;
   return `#version 300 es
 ${memory ? '#define MEMORY' : ''}
 precision highp float;
@@ -220,6 +254,6 @@ void main() {
   // on white paper the same number is how dark the ink is
   colour = vec4(vec3(mix(ink, 1.0 - ink, uPaper)), 1.0);
   // during a simulation step, write down what to remember instead
-  if (uStep > 0.5) colour = vec4(clamp(${kept}, -1000.0, 1000.0), clamp(${kept2}, -1000.0, 1000.0), 0.0, 1.0);
+  if (uStep > 0.5) colour = vec4(${bounded(kept)}, ${bounded(kept2)}, 0.0, 1.0);
 }`;
 }

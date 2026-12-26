@@ -11,7 +11,8 @@ const drawnPerSecond = (screen, cap) => {
 
 test('the cap holds on screens of different speeds', () => {
   for (const screen of [60, 75, 144, 240]) {
-    for (const cap of [30, 60]) assert.ok(Math.abs(drawnPerSecond(screen, cap) - cap) <= 1, `${cap} on ${screen}`);
+    for (const cap of [30, 60])
+      assert.ok(Math.abs(drawnPerSecond(screen, cap) - cap) <= 1, `${cap} on ${screen}`);
   }
 });
 

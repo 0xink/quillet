@@ -16,7 +16,10 @@ test('a damaged link is refused', () => {
 
 test('typing on an example does not destroy the previous edit', () => {
   const data = new Map();
-  const drafts = createDrafts({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) });
+  const drafts = createDrafts({
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, v),
+  });
   drafts.open('example');
   drafts.type('mine');
   drafts.type('mine, longer');

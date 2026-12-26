@@ -7,7 +7,10 @@ import { createRenderer } from './render.js';
 import { needsWebGL2 } from '../ui/needs-webgl2.js';
 
 const $ = (id) => document.getElementById(id);
-const code = $('code'), gutter = $('gutter'), status = $('status'), canvas = $('out');
+const code = $('code');
+const gutter = $('gutter');
+const status = $('status');
+const canvas = $('out');
 let renderer;
 try {
   renderer = createRenderer(canvas, () => update());
@@ -17,7 +20,8 @@ try {
 }
 const mouse = { x: 0, y: 0 };
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-let time = 0, last = performance.now();
+let time = 0;
+let last = performance.now();
 const pace = createPacer();
 const CAPS = [
   [30, '30 fps', 'Cooler and quieter.'],
@@ -78,7 +82,10 @@ function restart() {
 
 function savePng() {
   canvas.toBlob((blob) => {
-    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'quillet.png' });
+    const link = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(blob),
+      download: 'quillet.png',
+    });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
@@ -99,7 +106,9 @@ function setCap(value) {
   cap = value;
   localStorage.setItem('quillet.fps', value);
   $('fps').querySelector(':scope > button').textContent = `${CAPS.find(([v]) => v === value)[1]} ▾`;
-  $('fps').querySelectorAll('.ui-pop button').forEach((b) => b.setAttribute('aria-pressed', Number(b.value) === value));
+  $('fps')
+    .querySelectorAll('.ui-pop button')
+    .forEach((b) => b.setAttribute('aria-pressed', Number(b.value) === value));
 }
 
 function frame(now) {
@@ -108,30 +117,55 @@ function frame(now) {
   // capped, so one slow frame cannot skip past anything a program does at the start
   if (playing) time += Math.min(Math.max(now - last, 0) / 1000, 0.05);
   last = now;
-  renderer.draw({ time, mouse, paper: document.documentElement.dataset.theme === 'light', running: playing, expected: cap ? 1000 / cap : 1000 / 60 });
+  renderer.draw({
+    time,
+    mouse,
+    paper: document.documentElement.dataset.theme === 'light',
+    running: playing,
+    expected: cap ? 1000 / cap : 1000 / 60,
+  });
 }
 
 for (const name of Object.keys(EXAMPLES)) {
-  const button = Object.assign(document.createElement('button'), { className: 'btn', textContent: name, type: 'button' });
+  const button = Object.assign(document.createElement('button'), {
+    className: 'btn',
+    textContent: name,
+    type: 'button',
+  });
   button.addEventListener('click', () => setCode(EXAMPLES[name]));
   $('examples').querySelector('.ui-pop').append(button);
 }
 
 for (const [value, label, what] of CAPS) {
-  const button = Object.assign(document.createElement('button'), { className: 'btn', textContent: label, type: 'button', value });
+  const button = Object.assign(document.createElement('button'), {
+    className: 'btn',
+    textContent: label,
+    type: 'button',
+    value,
+  });
   button.append(Object.assign(document.createElement('small'), { textContent: what }));
   button.addEventListener('click', () => setCap(value));
   $('fps').querySelector('.ui-pop').append(button);
 }
 setCap(cap);
 
-const saved = [['my last edit', drafts.latest], ['the edit before that', drafts.earlier]].map(([label, read]) => {
-  const button = Object.assign(document.createElement('button'), { className: 'btn', textContent: label, type: 'button' });
+const saved = [
+  ['my last edit', drafts.latest],
+  ['the edit before that', drafts.earlier],
+].map(([label, read]) => {
+  const button = Object.assign(document.createElement('button'), {
+    className: 'btn',
+    textContent: label,
+    type: 'button',
+  });
   button.addEventListener('click', () => setCode(read()));
   $('examples').querySelector('.ui-pop').append(button);
   return { button, read };
 });
-const showSaved = () => saved.forEach(({ button, read }) => { button.hidden = read() === null; });
+const showSaved = () =>
+  saved.forEach(({ button, read }) => {
+    button.hidden = read() === null;
+  });
 showSaved();
 
 const row = (name, what) => {
@@ -140,17 +174,25 @@ const row = (name, what) => {
   return item;
 };
 $('inputs').append(...Object.entries(INPUTS).map(([name, [, what]]) => row(name, what)));
-$('functions').append(...Object.entries(FUNCTIONS).map(([name, [n, , what]]) => row(`${name}(${'abc'.slice(0, n).split('').join(', ')})`, what)));
+$('functions').append(
+  ...Object.entries(FUNCTIONS).map(([name, [n, , what]]) =>
+    row(`${name}(${'abc'.slice(0, n).split('').join(', ')})`, what),
+  ),
+);
 
-// only what you type is remembered. The page opens on an example, and your edits wait in the Examples menu
+// only what you type is remembered. The page opens on an example,
+// and your edits wait in the Examples menu
 code.addEventListener('input', () => {
   drafts.type(code.value);
   showSaved();
   update();
 });
-code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
+code.addEventListener('scroll', () => {
+  gutter.scrollTop = code.scrollTop;
+});
 function follow(e) {
-  const box = canvas.getBoundingClientRect(), half = Math.min(box.width, box.height) / 2;
+  const box = canvas.getBoundingClientRect();
+  const half = Math.min(box.width, box.height) / 2;
   mouse.x = (e.clientX - box.left - box.width / 2) / half;
   mouse.y = (box.top + box.height / 2 - e.clientY) / half;
 }
@@ -171,13 +213,25 @@ addEventListener('hashchange', openFromAddress);
 
 customElements.whenDefined('command-palette').then(() => {
   document.querySelector('command-palette').commands = () => [
-    ...Object.keys(EXAMPLES).map((name) => ({ title: name, group: 'example', run: () => setCode(EXAMPLES[name]) })),
+    ...Object.keys(EXAMPLES).map((name) => ({
+      title: name,
+      group: 'example',
+      run: () => setCode(EXAMPLES[name]),
+    })),
     { title: playing ? 'Pause' : 'Play', group: 'time', run: togglePlay },
     { title: 'Restart', group: 'time', run: restart },
-    ...CAPS.map(([value, label]) => ({ title: label, group: 'frame rate', run: () => setCap(value) })),
+    ...CAPS.map(([value, label]) => ({
+      title: label,
+      group: 'frame rate',
+      run: () => setCap(value),
+    })),
     { title: 'Copy link', group: 'share', run: copyLink },
     { title: 'Save PNG', group: 'share', run: savePng },
-    { title: 'Switch light or dark', group: 'view', run: () => document.querySelector('header theme-toggle').toggle() },
+    {
+      title: 'Switch light or dark',
+      group: 'view',
+      run: () => document.querySelector('header theme-toggle').toggle(),
+    },
   ];
 });
 

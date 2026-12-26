@@ -6,7 +6,8 @@ import { EXAMPLES } from '../js/examples.js';
 const picture = (src) => compile(src).match(/void main[\s\S]*?float ink/)[0];
 
 test('every example compiles', () => {
-  for (const [name, source] of Object.entries(EXAMPLES)) assert.doesNotThrow(() => compile(source), name);
+  for (const [name, source] of Object.entries(EXAMPLES))
+    assert.doesNotThrow(() => compile(source), name);
 });
 
 test('numbers are always floats in the shader', () => {
@@ -34,7 +35,11 @@ test('division and powers go through the safe helpers', () => {
 
 test('repeat becomes a bounded loop, and its names survive it', () => {
   const out = picture('repeat 3\n  n = i * 2\nend\nn');
-  assert.match(out, /float v0 = 0\.0;[\s\S]*for \(int k0 = 0; k0 < 3; k0\+\+\) \{[\s\S]*v0 = \(float\(k0\) \* 2\.0\);/);
+  const declared = /float v0 = 0\.0;/;
+  const loop = /for \(int k0 = 0; k0 < 3; k0\+\+\) \{/;
+  const assigned = /v0 = \(float\(k0\) \* 2\.0\);/;
+  const inOrder = [declared, loop, assigned].map((part) => part.source).join('[\\s\\S]*');
+  assert.match(out, new RegExp(inOrder));
 });
 
 test('loops cannot run away with the graphics card', () => {
@@ -50,12 +55,15 @@ test('loops cannot run away with the graphics card', () => {
 });
 
 test('the work for each pixel is capped, not only the turns', () => {
-  const heavy = (turns, calls) => `n = 0\nrepeat ${turns}\nn = n + ${Array(calls).fill('noise(x, n)').join(' + ')}\nend\nn`;
+  const heavy = (turns, calls) =>
+    `n = 0\nrepeat ${turns}\nn = n + ${Array(calls).fill('noise(x, n)').join(' + ')}\nend\nn`;
   assert.doesNotThrow(() => compile(heavy(100, 2)));
   assert.throws(() => compile(heavy(300, 20)), { message: /too much work for every pixel/ });
   // the same loop is fine once, but not many times a frame
   assert.doesNotThrow(() => compile(heavy(100, 4)));
-  assert.throws(() => compile(`${heavy(100, 4)}\nkeep = n\nkeep`.replace('\nn\n', '\n')), { message: /uses keep/ });
+  assert.throws(() => compile(`${heavy(100, 4)}\nkeep = n\nkeep`.replace('\nn\n', '\n')), {
+    message: /uses keep/,
+  });
 });
 
 test('keeping a value turns a program into a simulation', () => {

@@ -10,12 +10,18 @@ const MAX_NESTING = 2;
 /** Source text to a list of statements: { name, value } lines and { count, body } repeats. */
 export function parse(source) {
   const tokens = lex(source);
-  let at = 0, depth = 0;
+  let at = 0;
+  let depth = 0;
   const peek = (ahead = 0) => tokens[at + ahead];
   const next = () => tokens[at++];
-  const fail = (message, token = peek()) => { throw new QuilletError(message, token.line, token.col); };
-  const describe = (token) => ({ end: 'the end of the program', newline: 'the end of the line' }[token.type] ?? `"${token.text}"`);
-  const expect = (text, why) => (peek().text === text ? next() : fail(`Expected "${text}" ${why}, found ${describe(peek())}`));
+  const fail = (message, token = peek()) => {
+    throw new QuilletError(message, token.line, token.col);
+  };
+  const describe = (token) =>
+    ({ end: 'the end of the program', newline: 'the end of the line' })[token.type] ??
+    `"${token.text}"`;
+  const expect = (text, why) =>
+    peek().text === text ? next() : fail(`Expected "${text}" ${why}, found ${describe(peek())}`);
 
   function expression(min = 0) {
     if (++depth > MAX_DEPTH) fail('This line is nested too deeply');
@@ -57,7 +63,10 @@ export function parse(source) {
   function block(nesting, opener) {
     const statements = [];
     for (;;) {
-      if (peek().type === 'newline') { next(); continue; }
+      if (peek().type === 'newline') {
+        next();
+        continue;
+      }
       if (peek().type === 'end') {
         if (opener) fail('This repeat needs an "end"', opener);
         return statements;
@@ -71,7 +80,11 @@ export function parse(source) {
       if (peek().text === 'repeat') {
         const word = next();
         const count = next();
-        if (count.type !== 'number' || !Number.isInteger(Number(count.text)) || Number(count.text) < 1) {
+        if (
+          count.type !== 'number' ||
+          !Number.isInteger(Number(count.text)) ||
+          Number(count.text) < 1
+        ) {
           fail('repeat needs a whole number, such as: repeat 20', count);
         }
         if (nesting === MAX_NESTING) fail(`repeat can only be nested ${MAX_NESTING} deep`, word);
@@ -81,7 +94,8 @@ export function parse(source) {
         if (name) next();
         statements.push({ name, value: expression(), line, col });
       }
-      if (peek().type !== 'end' && peek().type !== 'newline') fail(`Expected the line to end here, found ${describe(peek())}`);
+      if (peek().type !== 'end' && peek().type !== 'newline')
+        fail(`Expected the line to end here, found ${describe(peek())}`);
     }
   }
 

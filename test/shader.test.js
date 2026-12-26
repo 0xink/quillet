@@ -12,9 +12,10 @@ const missing = spawnSync('glslangValidator', ['--version']).error !== undefined
 // CI sets REQUIRE_GLSL, so the check can never be skipped there without anyone noticing
 const skip = missing && !process.env.REQUIRE_GLSL && 'glslangValidator is not installed';
 
-const everything = Object.entries(FUNCTIONS)
-  .map(([name, [count]], i) => `v${i} = ${name}(${Array(count).fill('x').join(', ')})`)
-  .join('\n') + '\nx ^ y / r % a + (x < y) - (x > my) * mx + tau * pi - t';
+const everything =
+  Object.entries(FUNCTIONS)
+    .map(([name, [count]], i) => `v${i} = ${name}(${Array(count).fill('x').join(', ')})`)
+    .join('\n') + '\nx ^ y / r % a + (x < y) - (x > my) * mx + tau * pi - t';
 
 test('the shaders are valid GLSL', { skip }, () => {
   const folder = mkdtempSync(join(tmpdir(), 'quillet-'));

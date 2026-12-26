@@ -20,7 +20,9 @@ class UiMenu extends HTMLElement {
       pop.style.top = `${r.bottom + 4}px`;
       pop.style.left = `${Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8))}px`;
     });
-    pop.addEventListener('click', (e) => { if (e.target.closest('button')) pop.hidePopover(); });
+    pop.addEventListener('click', (e) => {
+      if (e.target.closest('button')) pop.hidePopover();
+    });
     pop.addEventListener('change', () => pop.hidePopover());
     this.append(this.button, pop);
   }

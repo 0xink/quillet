@@ -1,27 +1,39 @@
 // Draws one full-screen triangle and lets the compiled program colour every pixel of it.
 const VERTEX = `#version 300 es
-void main() { gl_Position = vec4(vec2(gl_VertexID << 1 & 2, gl_VertexID & 2) * 2.0 - 1.0, 0.0, 1.0); }`;
+void main() {
+  vec2 corner = vec2(gl_VertexID << 1 & 2, gl_VertexID & 2);
+  gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}`;
 
-// the simulation runs on its own small grid: STEPS steps, 60 times a second, whatever the screen's refresh rate
+// the simulation runs on its own small grid:
+// STEPS steps, 60 times a second, whatever the screen's refresh rate
 const GRID = 180;
 const STEPS = 8;
 // if frames keep arriving late, draw fewer pixels, down to this share of full size
 const LOWEST = 0.5;
 
-/** `restored` is called when the browser gives the graphics context back, so the program can be loaded again. */
+/** `restored` runs when the browser gives the graphics context back, to reload the program. */
 export function createRenderer(canvas, restored) {
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
   if (!gl) throw new Error('This page needs WebGL2, which this browser does not offer.');
-  let program = null, uniforms = {}, memory = false;
-  let quality = 1, late = 0, before = 0, owed = 0;
+  let program = null;
+  let uniforms = {};
+  let memory = false;
+  let quality = 1;
+  let late = 0;
+  let before = 0;
+  let owed = 0;
   // two copies of the state: each step reads one and writes the other
   let state = null;
   let floats = gl.getExtension('EXT_color_buffer_float');
-  let format = gl.getExtension('OES_texture_float_linear') ? [gl.RGBA32F, gl.FLOAT] : [gl.RGBA16F, gl.HALF_FLOAT];
+  let format = gl.getExtension('OES_texture_float_linear')
+    ? [gl.RGBA32F, gl.FLOAT]
+    : [gl.RGBA16F, gl.HALF_FLOAT];
 
   function createState(width, height) {
     const sides = [0, 1].map(() => {
-      const texture = gl.createTexture(), target = gl.createFramebuffer();
+      const texture = gl.createTexture();
+      const target = gl.createFramebuffer();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, format[0], width, height, 0, gl.RGBA, format[1], null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -37,7 +49,10 @@ export function createRenderer(canvas, restored) {
   }
 
   function release(old) {
-    old?.sides.forEach(({ texture, target }) => { gl.deleteTexture(texture); gl.deleteFramebuffer(target); });
+    old?.sides.forEach(({ texture, target }) => {
+      gl.deleteTexture(texture);
+      gl.deleteFramebuffer(target);
+    });
   }
 
   function forget() {
@@ -51,11 +66,23 @@ export function createRenderer(canvas, restored) {
     state = createState(columns, GRID);
     if (!old) return;
     const shared = Math.min(old.width, columns);
-    const from = (old.width - shared) >> 1, to = (columns - shared) >> 1;
+    const from = (old.width - shared) >> 1;
+    const to = (columns - shared) >> 1;
     old.sides.forEach((side, i) => {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, side.target);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, state.sides[i].target);
-      gl.blitFramebuffer(from, 0, from + shared, GRID, to, 0, to + shared, GRID, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.blitFramebuffer(
+        from,
+        0,
+        from + shared,
+        GRID,
+        to,
+        0,
+        to + shared,
+        GRID,
+        gl.COLOR_BUFFER_BIT,
+        gl.NEAREST,
+      );
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     release(old);
@@ -69,10 +96,15 @@ export function createRenderer(canvas, restored) {
   }
 
   // phones take the context away from background tabs; without preventDefault it never comes back
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); program = state = null; });
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    program = state = null;
+  });
   canvas.addEventListener('webglcontextrestored', () => {
     floats = gl.getExtension('EXT_color_buffer_float');
-    format = gl.getExtension('OES_texture_float_linear') ? [gl.RGBA32F, gl.FLOAT] : [gl.RGBA16F, gl.HALF_FLOAT];
+    format = gl.getExtension('OES_texture_float_linear')
+      ? [gl.RGBA32F, gl.FLOAT]
+      : [gl.RGBA16F, gl.HALF_FLOAT];
     restored();
   });
 
@@ -81,7 +113,8 @@ export function createRenderer(canvas, restored) {
     load(fragment) {
       if (gl.isContextLost()) return;
       const keeps = fragment.includes('#define MEMORY');
-      if (keeps && !floats) throw new Error('This graphics card cannot run programs that use keep.');
+      if (keeps && !floats)
+        throw new Error('This graphics card cannot run programs that use keep.');
       const next = gl.createProgram();
       const shaders = [build(gl.VERTEX_SHADER, VERTEX), build(gl.FRAGMENT_SHADER, fragment)];
       shaders.forEach((s) => gl.attachShader(next, s));
@@ -99,7 +132,8 @@ export function createRenderer(canvas, restored) {
       quality = 1;
       late = 0;
       memory = keeps;
-      for (const name of ['uSize', 'uMouse', 'uTime', 'uPaper', 'uStep', 'uState']) uniforms[name] = gl.getUniformLocation(program, name);
+      for (const name of ['uSize', 'uMouse', 'uTime', 'uPaper', 'uStep', 'uState'])
+        uniforms[name] = gl.getUniformLocation(program, name);
     },
 
     /** Clears everything the program has kept. */
@@ -107,17 +141,25 @@ export function createRenderer(canvas, restored) {
 
     /** `expected` is the milliseconds between frames that the chosen frame rate calls for. */
     draw({ time, mouse, paper, running, expected = 1000 / 60 }) {
-      const now = performance.now(), gap = now - before;
+      const now = performance.now();
+      const gap = now - before;
       before = now;
       // at most four ticks owed, so a stall is not followed by a burst
       owed = Math.min(owed + gap / 1000, 4 / 60);
       // long gaps are a hidden tab, not a slow program
       if (gap < 200) late = gap > expected * 1.35 ? late + 1 : Math.max(0, late - 1);
-      if (late > 20 && quality > LOWEST) { quality = Math.max(LOWEST, quality * 0.8); late = 0; }
+      if (late > 20 && quality > LOWEST) {
+        quality = Math.max(LOWEST, quality * 0.8);
+        late = 0;
+      }
       const scale = Math.min(devicePixelRatio, 1) * quality;
-      const w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
+      const w = Math.round(canvas.clientWidth * scale);
+      const h = Math.round(canvas.clientHeight * scale);
       if (!program || !w || !h) return;
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
       gl.uniform2f(uniforms.uMouse, mouse.x, mouse.y);
       gl.uniform1f(uniforms.uTime, time);
       gl.uniform1f(uniforms.uPaper, paper ? 1 : 0);

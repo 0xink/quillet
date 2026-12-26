@@ -3,12 +3,20 @@ import assert from 'node:assert/strict';
 import { parse } from '../js/parser.js';
 
 // writes a tree back out with every bracket, to show how it grouped
-const show = (n) =>
-  n.kind === 'number' ? String(n.value)
-  : n.kind === 'name' ? n.name
-  : n.kind === 'negate' ? `(-${show(n.value)})`
-  : n.kind === 'call' ? `${n.name}(${n.args.map(show).join(', ')})`
-  : `(${show(n.left)} ${n.op} ${show(n.right)})`;
+function show(n) {
+  switch (n.kind) {
+    case 'number':
+      return String(n.value);
+    case 'name':
+      return n.name;
+    case 'negate':
+      return `(-${show(n.value)})`;
+    case 'call':
+      return `${n.name}(${n.args.map(show).join(', ')})`;
+    default:
+      return `(${show(n.left)} ${n.op} ${show(n.right)})`;
+  }
+}
 const grouped = (src) => show(parse(src)[0].value);
 
 test('operators bind in the usual order', () => {
@@ -21,7 +29,10 @@ test('operators bind in the usual order', () => {
 
 test('assignments, comments and blank lines', () => {
   const program = parse('# hi\n\na = sin(t)  # wobble\na * .5\n');
-  assert.deepEqual(program.map((s) => s.name), ['a', null]);
+  assert.deepEqual(
+    program.map((s) => s.name),
+    ['a', null],
+  );
   assert.equal(program[1].line, 4);
 });
 

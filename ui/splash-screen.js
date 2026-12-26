@@ -7,8 +7,12 @@ class SplashScreen extends HTMLElement {
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', this.getAttribute('heading'));
     this.prepend(canvas);
-    this.addEventListener('click', (e) => { if (e.target.closest('[data-enter]')) this.enter(); });
-    this.onKey = (e) => { if (e.key === 'Enter' && !e.target.closest('button, input, dialog')) this.enter(); };
+    this.addEventListener('click', (e) => {
+      if (e.target.closest('[data-enter]')) this.enter();
+    });
+    this.onKey = (e) => {
+      if (e.key === 'Enter' && !e.target.closest('button, input, dialog')) this.enter();
+    };
     addEventListener('keydown', this.onKey);
     const draw = () => {
       if (!this.isConnected) return;
@@ -20,11 +24,18 @@ class SplashScreen extends HTMLElement {
 
   paint(canvas) {
     const art = document.querySelector(this.getAttribute('source'));
-    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const dpr = devicePixelRatio;
     if (!w || !art?.width) return;
-    if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-    const g = canvas.getContext('2d'), text = this.getAttribute('heading');
-    const style = getComputedStyle(this), dark = document.documentElement.dataset.theme !== 'light';
+    if (canvas.width !== Math.round(w * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const g = canvas.getContext('2d');
+    const text = this.getAttribute('heading');
+    const style = getComputedStyle(this);
+    const dark = document.documentElement.dataset.theme !== 'light';
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     g.font = `800 100px ${style.fontFamily}`;
@@ -41,7 +52,11 @@ class SplashScreen extends HTMLElement {
     g.drawImage(art, ...box);
     g.globalCompositeOperation = dark ? 'lighter' : 'multiply';
     // glyphs are thin: add 1px-offset copies to embolden them
-    for (const [dx, dy] of [[1, 0], [0, 1]]) g.drawImage(art, box[0] + dx, box[1] + dy, box[2], box[3]);
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+    ])
+      g.drawImage(art, box[0] + dx, box[1] + dy, box[2], box[3]);
     // "lighter"/"multiply" paint outside the letters too: cut back to the letter shapes
     g.globalCompositeOperation = 'destination-in';
     g.fillStyle = '#000';
@@ -58,8 +73,10 @@ class SplashScreen extends HTMLElement {
     removeEventListener('keydown', this.onKey);
     this.dispatchEvent(new CustomEvent('enter', { bubbles: true }));
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.remove();
-    this.animate({ clipPath: ['inset(0 0)', 'inset(50% 0)'] }, { duration: 650, easing: 'cubic-bezier(.8,0,.15,1)', fill: 'forwards' })
-      .finished.then(() => this.remove());
+    this.animate(
+      { clipPath: ['inset(0 0)', 'inset(50% 0)'] },
+      { duration: 650, easing: 'cubic-bezier(.8,0,.15,1)', fill: 'forwards' },
+    ).finished.then(() => this.remove());
   }
 }
 customElements.define('splash-screen', SplashScreen);

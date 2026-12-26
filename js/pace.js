@@ -5,7 +5,8 @@ export function createPacer() {
   return (now, cap) => {
     if (!cap) return true;
     if (now < due - 1) return false;
-    // counting from when the frame was due, not when it came, keeps the average right on 75 or 144 Hz screens
+    // counting from when the frame was due, not when it came,
+    // keeps the average right on 75 or 144 Hz screens
     due = Math.max(due + 1000 / cap, now);
     return true;
   };

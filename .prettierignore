@@ -1,0 +1,5 @@
+# vendored, prose and CI files are left as they are
+*.md
+*.min.*
+**/vendor/
+.github/

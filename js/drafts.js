@@ -1,6 +1,8 @@
-// Remembers the last two things you typed, so starting on an example never writes over your own work.
+// Remembers the last two things you typed,
+// so starting on an example never writes over your own work.
 export function createDrafts(store) {
-  let opened = null, untouched = true;
+  let opened = null;
+  let untouched = true;
   return {
     latest: () => store.getItem('quillet.draft'),
     earlier: () => store.getItem('quillet.earlier'),

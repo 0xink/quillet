@@ -9,40 +9,64 @@ class CommandPalette extends HTMLElement {
       <input type="text" placeholder="Type a command…" spellcheck="false" autocomplete="off"
              role="combobox" aria-expanded="true" aria-controls="ui-palette-list">
       <ul id="ui-palette-list" role="listbox"></ul></dialog>`;
-    [this.dialog, this.input, this.list] = ['dialog', 'input', 'ul'].map((q) => this.querySelector(q));
+    [this.dialog, this.input, this.list] = ['dialog', 'input', 'ul'].map((q) =>
+      this.querySelector(q),
+    );
     addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); this.dialog.open ? this.dialog.close() : this.open(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        this.dialog.open ? this.dialog.close() : this.open();
+      }
     });
     this.input.addEventListener('input', () => this.filter());
     this.input.addEventListener('keydown', (e) => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (step) { e.preventDefault(); this.select(this.index + step); }
-      else if (e.key === 'Enter') { e.preventDefault(); this.run(this.index); }
+      if (step) {
+        e.preventDefault();
+        this.select(this.index + step);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        this.run(this.index);
+      }
     });
-    this.dialog.addEventListener('click', (e) => { if (e.target === this.dialog) this.dialog.close(); });
+    this.dialog.addEventListener('click', (e) => {
+      if (e.target === this.dialog) this.dialog.close();
+    });
   }
 
-  open() { this.all = this.commands(); this.input.value = ''; this.dialog.showModal(); this.filter(); }
+  open() {
+    this.all = this.commands();
+    this.input.value = '';
+    this.dialog.showModal();
+    this.filter();
+  }
 
   filter() {
     const [, text, num] = this.input.value.toLowerCase().match(/^(.*?)\s*(-?\d*\.?\d+)?$/);
     this.value = num === undefined ? undefined : Number(num);
     const words = text.split(/\s+/).filter(Boolean);
-    this.shown = this.all.filter((c) => {
-      const hay = `${c.group} ${c.title}`.toLowerCase();
-      return words.every((w) => hay.includes(w)) && (this.value === undefined || c.number);
-    }).slice(0, 60);
-    this.list.replaceChildren(...this.shown.map((c, i) => {
-      const li = document.createElement('li');
-      li.id = `ui-cmd-${i}`;
-      li.setAttribute('role', 'option');
-      const group = document.createElement('span');
-      group.textContent = c.group;
-      li.append(c.title + (c.number && this.value !== undefined ? ` → ${this.value}` : ''), group);
-      li.addEventListener('pointermove', () => this.select(i));
-      li.addEventListener('click', () => this.run(i));
-      return li;
-    }));
+    this.shown = this.all
+      .filter((c) => {
+        const hay = `${c.group} ${c.title}`.toLowerCase();
+        return words.every((w) => hay.includes(w)) && (this.value === undefined || c.number);
+      })
+      .slice(0, 60);
+    this.list.replaceChildren(
+      ...this.shown.map((c, i) => {
+        const li = document.createElement('li');
+        li.id = `ui-cmd-${i}`;
+        li.setAttribute('role', 'option');
+        const group = document.createElement('span');
+        group.textContent = c.group;
+        li.append(
+          c.title + (c.number && this.value !== undefined ? ` → ${this.value}` : ''),
+          group,
+        );
+        li.addEventListener('pointermove', () => this.select(i));
+        li.addEventListener('click', () => this.run(i));
+        return li;
+      }),
+    );
     this.select(0);
   }
 
