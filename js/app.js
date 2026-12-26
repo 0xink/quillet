@@ -4,10 +4,17 @@ import { createDrafts } from './drafts.js';
 import { decode, encode } from './link.js';
 import { createPacer } from './pace.js';
 import { createRenderer } from './render.js';
+import { needsWebGL2 } from '../ui/needs-webgl2.js';
 
 const $ = (id) => document.getElementById(id);
 const code = $('code'), gutter = $('gutter'), status = $('status'), canvas = $('out');
-const renderer = createRenderer(canvas, () => update());
+let renderer;
+try {
+  renderer = createRenderer(canvas, () => update());
+} catch (error) {
+  needsWebGL2();
+  throw error; // nothing below can work without it
+}
 const mouse = { x: 0, y: 0 };
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let time = 0, last = performance.now();

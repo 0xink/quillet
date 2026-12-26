@@ -37,3 +37,6 @@ select.btn:hover { background: var(--bg); color: var(--text); border-color: var(
 
 /* View transition: no default cross-fade, the theme toggle animates the reveal itself. */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* needs-webgl2.js */
+.ui-needs { position: fixed; inset: 0; z-index: 30; margin: 0; padding: 24px; display: grid; place-items: center; text-align: center; background: var(--bg); color: var(--dim); font: 11px var(--mono); letter-spacing: .25em; text-transform: uppercase; }
