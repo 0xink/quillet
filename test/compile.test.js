@@ -49,6 +49,15 @@ test('loops cannot run away with the graphics card', () => {
   says('repeat 2\nn = 1\nend', /Finish with a line/);
 });
 
+test('the work for each pixel is capped, not only the turns', () => {
+  const heavy = (turns, calls) => `n = 0\nrepeat ${turns}\nn = n + ${Array(calls).fill('noise(x, n)').join(' + ')}\nend\nn`;
+  assert.doesNotThrow(() => compile(heavy(100, 2)));
+  assert.throws(() => compile(heavy(300, 20)), { message: /too much work for every pixel/ });
+  // the same loop is fine once, but not many times a frame
+  assert.doesNotThrow(() => compile(heavy(100, 4)));
+  assert.throws(() => compile(`${heavy(100, 4)}\nkeep = n\nkeep`.replace('\nn\n', '\n')), { message: /uses keep/ });
+});
+
 test('keeping a value turns a program into a simulation', () => {
   assert.doesNotMatch(compile('x'), /#define MEMORY/);
   const out = compile('keep = past(1, 0) + 0.1\nkeep');

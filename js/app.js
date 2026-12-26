@@ -1,5 +1,7 @@
 import { compile, FUNCTIONS, INPUTS } from './compile.js';
 import { EXAMPLES } from './examples.js';
+import { createDrafts } from './drafts.js';
+import { decode, encode } from './link.js';
 import { createPacer } from './pace.js';
 import { createRenderer } from './render.js';
 
@@ -18,15 +20,18 @@ const CAPS = [
 const savedCap = Number(localStorage.getItem('quillet.fps') ?? 60);
 let cap = CAPS.some(([value]) => value === savedCap) ? savedCap : 60;
 
-// links carry the whole program after the #, so sharing needs no server
-const encode = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const decode = (text) => new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+const drafts = createDrafts(localStorage);
 
-function initial() {
-  if (location.hash.startsWith('#c=')) {
-    try { return decode(location.hash.slice(3)); } catch { /* a damaged link falls through */ }
+/** The shared program in the address if there is one, otherwise the first example. */
+function openFromAddress() {
+  if (!location.hash.startsWith('#c=')) return setCode(EXAMPLES.marble);
+  try {
+    setCode(decode(location.hash.slice(3)));
+  } catch {
+    setCode(EXAMPLES.marble);
+    status.textContent = 'this link is damaged, showing an example instead';
+    status.classList.add('error');
   }
-  return EXAMPLES.marble;
 }
 
 function update() {
@@ -50,6 +55,7 @@ function setCode(text) {
   // forget where the pointer last was, so a new program starts untouched until it moves again
   Object.assign(mouse, { x: 0, y: 0 });
   code.value = text;
+  drafts.open(text);
   update();
 }
 
@@ -112,10 +118,14 @@ for (const [value, label, what] of CAPS) {
 }
 setCap(cap);
 
-const mine = Object.assign(document.createElement('button'), { className: 'btn', textContent: 'my last edit', type: 'button' });
-mine.hidden = localStorage.getItem('quillet.draft') === null;
-mine.addEventListener('click', () => setCode(localStorage.getItem('quillet.draft')));
-$('examples').querySelector('.ui-pop').append(mine);
+const saved = [['my last edit', drafts.latest], ['the edit before that', drafts.earlier]].map(([label, read]) => {
+  const button = Object.assign(document.createElement('button'), { className: 'btn', textContent: label, type: 'button' });
+  button.addEventListener('click', () => setCode(read()));
+  $('examples').querySelector('.ui-pop').append(button);
+  return { button, read };
+});
+const showSaved = () => saved.forEach(({ button, read }) => { button.hidden = read() === null; });
+showSaved();
 
 const row = (name, what) => {
   const item = document.createElement('div');
@@ -125,10 +135,10 @@ const row = (name, what) => {
 $('inputs').append(...Object.entries(INPUTS).map(([name, [, what]]) => row(name, what)));
 $('functions').append(...Object.entries(FUNCTIONS).map(([name, [n, , what]]) => row(`${name}(${'abc'.slice(0, n).split('').join(', ')})`, what)));
 
-// only what you type is remembered. The page opens on an example, and your last edit waits in the Examples menu
+// only what you type is remembered. The page opens on an example, and your edits wait in the Examples menu
 code.addEventListener('input', () => {
-  localStorage.setItem('quillet.draft', code.value);
-  mine.hidden = false;
+  drafts.type(code.value);
+  showSaved();
   update();
 });
 code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
@@ -142,7 +152,7 @@ $('restart').addEventListener('click', restart);
 $('png').addEventListener('click', savePng);
 $('link').addEventListener('click', copyLink);
 $('commands').addEventListener('click', () => document.querySelector('command-palette').open());
-addEventListener('hashchange', () => setCode(initial()));
+addEventListener('hashchange', openFromAddress);
 
 customElements.whenDefined('command-palette').then(() => {
   document.querySelector('command-palette').commands = () => [
@@ -157,5 +167,5 @@ customElements.whenDefined('command-palette').then(() => {
 });
 
 if (!playing) $('play').textContent = 'Play';
-setCode(initial());
+openFromAddress();
 requestAnimationFrame(frame);

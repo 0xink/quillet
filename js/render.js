@@ -35,9 +35,29 @@ export function createRenderer(canvas) {
     return { width, height, sides };
   }
 
+  function release(old) {
+    old?.sides.forEach(({ texture, target }) => { gl.deleteTexture(texture); gl.deleteFramebuffer(target); });
+  }
+
   function forget() {
-    state?.sides.forEach(({ texture, target }) => { gl.deleteTexture(texture); gl.deleteFramebuffer(target); });
+    release(state);
     state = null;
+  }
+
+  // a new width keeps what was there, centred, the same way the picture is centred on screen
+  function resize(columns) {
+    const old = state;
+    state = createState(columns, GRID);
+    if (!old) return;
+    const shared = Math.min(old.width, columns);
+    const from = (old.width - shared) >> 1, to = (columns - shared) >> 1;
+    old.sides.forEach((side, i) => {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, side.target);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, state.sides[i].target);
+      gl.blitFramebuffer(from, 0, from + shared, GRID, to, 0, to + shared, GRID, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    release(old);
   }
 
   function build(type, source) {
@@ -50,6 +70,8 @@ export function createRenderer(canvas) {
   return {
     /** Swaps in a new program. The old one keeps running if this one fails. */
     load(fragment) {
+      const keeps = fragment.includes('#define MEMORY');
+      if (keeps && !floats) throw new Error('This graphics card cannot run programs that use keep.');
       const next = gl.createProgram();
       const shaders = [build(gl.VERTEX_SHADER, VERTEX), build(gl.FRAGMENT_SHADER, fragment)];
       shaders.forEach((s) => gl.attachShader(next, s));
@@ -57,6 +79,7 @@ export function createRenderer(canvas) {
       if (!gl.getProgramParameter(next, gl.LINK_STATUS)) {
         const log = gl.getShaderInfoLog(shaders[1]) || gl.getProgramInfoLog(next);
         gl.deleteProgram(next);
+        shaders.forEach((s) => gl.deleteShader(s));
         throw new Error(`The graphics card rejected this program: ${log}`);
       }
       shaders.forEach((s) => gl.deleteShader(s));
@@ -65,8 +88,7 @@ export function createRenderer(canvas) {
       gl.useProgram(program);
       quality = 1;
       late = 0;
-      memory = fragment.includes('#define MEMORY');
-      if (memory && !floats) throw new Error('This graphics card cannot run programs that use keep.');
+      memory = keeps;
       for (const name of ['uSize', 'uMouse', 'uTime', 'uPaper', 'uStep', 'uState']) uniforms[name] = gl.getUniformLocation(program, name);
     },
 
@@ -93,7 +115,7 @@ export function createRenderer(canvas) {
 
       if (memory) {
         const columns = Math.round((GRID * w) / h);
-        if (!state || state.width !== columns) { forget(); state = createState(columns, GRID); }
+        if (!state || state.width !== columns) resize(columns);
         gl.viewport(0, 0, state.width, state.height);
         gl.uniform2f(uniforms.uSize, state.width, state.height);
         gl.uniform1f(uniforms.uStep, 1);

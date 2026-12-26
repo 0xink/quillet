@@ -69,8 +69,13 @@ float q_noise(float x, float y) {
   return mix(mix(q_hash(c), q_hash(c + vec2(1, 0)), f.x), mix(q_hash(c + vec2(0, 1)), q_hash(c + 1.0), f.x), f.y);
 }`;
 
-// a shared link must never be able to freeze someone's graphics card
+// A shared link runs as soon as it opens, so both the turns and the total work per pixel are capped.
 const MAX_STEPS = 300;
+// work is roughly one unit per operation. The heaviest example needs about 4,500
+const MAX_WORK = 12000;
+// a simulation runs its program many times a frame, so each run gets less
+const MAX_WORK_MEMORY = 3000;
+const COSTS = { noise: 10 };
 const RESERVED = ['i', 'repeat', 'end'];
 
 const has = (table, key) => Object.prototype.hasOwnProperty.call(table, key);
@@ -107,10 +112,12 @@ export function compile(source) {
   const hoisted = []; // names first set inside a repeat still have to outlive it
   const body = [];
   const loops = [];
-  let steps = 0;
+  let steps = 0, work = 0, turnsNow = 1;
 
   function emit(node) {
     const fail = (message) => { throw new QuilletError(message, node.line, node.col); };
+    work += turnsNow * (COSTS[node.name] && node.kind === 'call' ? COSTS[node.name] : 1);
+    if (work > MAX_WORK) fail('This is too much work for every pixel: use fewer turns or a shorter loop');
     switch (node.kind) {
       case 'number':
         return glslNumber(node);
@@ -158,6 +165,7 @@ export function compile(source) {
 
   function run(statement, turns) {
     const { name, count, line, col } = statement;
+    turnsNow = turns;
     if (count) {
       const total = turns * count;
       if (total > MAX_STEPS || steps + total > MAX_STEPS * 2) {
@@ -181,6 +189,7 @@ export function compile(source) {
   if (!final) throw new QuilletError('Write something to draw, such as: x', 1, 1);
   if (final.count) throw new QuilletError('Finish with a line that says what to draw', final.line, final.col);
   program.slice(0, -1).forEach((statement) => run(statement, 1));
+  turnsNow = 1;
   if (final.name) {
     assign(final);
     body.push(`float picture = ${variables.get(final.name)};`);
@@ -191,6 +200,9 @@ export function compile(source) {
   // a program that keeps something is run as a simulation as well as being drawn
   const [kept, kept2] = ['keep', 'keep2'].map((name) => variables.get(name) ?? '0.0');
   const memory = variables.has('keep') || variables.has('keep2');
+  if (memory && work > MAX_WORK_MEMORY) {
+    throw new QuilletError('This is too much work for a program that uses keep: make it smaller', final.line, final.col);
+  }
 
   return `#version 300 es
 ${memory ? '#define MEMORY' : ''}
