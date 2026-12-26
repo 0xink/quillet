@@ -142,10 +142,18 @@ code.addEventListener('input', () => {
   update();
 });
 code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
-canvas.addEventListener('pointermove', (e) => {
+function follow(e) {
   const box = canvas.getBoundingClientRect(), half = Math.min(box.width, box.height) / 2;
   mouse.x = (e.clientX - box.left - box.width / 2) / half;
   mouse.y = (box.top + box.height / 2 - e.clientY) / half;
+}
+canvas.addEventListener('pointerdown', follow); // a tap never moves
+canvas.addEventListener('pointermove', follow);
+// iOS lays the keyboard over the page instead of resizing it, so take the height that is left
+visualViewport?.addEventListener('resize', () => {
+  if (visualViewport.scale > 1) return; // pinch zoom, not a keyboard
+  document.body.style.height = `${visualViewport.height}px`;
+  scrollTo(0, 0);
 });
 $('play').addEventListener('click', togglePlay);
 $('restart').addEventListener('click', restart);
