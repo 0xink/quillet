@@ -36,6 +36,24 @@ test('assignments, comments and blank lines', () => {
   assert.equal(program[1].line, 4);
 });
 
+test('an input is needed after every comma', () => {
+  assert.equal(grouped('max(x, y)'), 'max(x, y)');
+  const found = /Expected a number or a name, found "\)"/;
+  assert.throws(() => parse('max(x, y,)'), { message: found, line: 1, col: 10 });
+  assert.throws(() => parse('sin(x,)'), { message: found, line: 1, col: 7 });
+});
+
+test('nothing else goes on the line with repeat', () => {
+  const [loop] = parse('repeat 3 # three times\nn = 1\nend\nn');
+  assert.equal(loop.count, 3);
+  assert.equal(loop.body.length, 1);
+  assert.throws(() => parse('repeat 3 n = 1\nend\nx'), {
+    message: /line to end here, found "n"/,
+    line: 1,
+    col: 10,
+  });
+});
+
 test('errors say where they are', () => {
   assert.throws(() => parse('1 +\n'), { message: /found the end of the line/, line: 1, col: 4 });
   assert.throws(() => parse('x = 1\nsin(x'), { message: /after the inputs of sin/, line: 2 });

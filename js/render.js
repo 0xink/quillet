@@ -1,19 +1,15 @@
 // Draws one full-screen triangle and lets the compiled program colour every pixel of it.
+import { columnsFor, overlap, ROWS } from './grid.js';
+import { createQuality, createTicks } from './timing.js';
+
 const VERTEX = `#version 300 es
 void main() {
   vec2 corner = vec2(gl_VertexID << 1 & 2, gl_VertexID & 2);
   gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-// the simulation runs on its own small grid:
-// STEPS steps, 60 times a second, whatever the screen's refresh rate
-const GRID = 180;
+// how many times the simulation runs for each tick
 const STEPS = 8;
-const TICK = 1 / 60;
-// a little under a tick, so a frame that arrives a hair early still gets one
-const TICK_DUE = 1 / 63;
-// if frames keep arriving late, draw fewer pixels, down to this share of full size
-const LOWEST = 0.5;
 
 /** `restored` runs when the browser gives the graphics context back, to reload the program. */
 export function createRenderer(canvas, restored) {
@@ -22,10 +18,9 @@ export function createRenderer(canvas, restored) {
   let program = null;
   let uniforms = {};
   let memory = false;
-  let quality = 1;
-  let late = 0;
   let before = 0;
-  let owed = 0;
+  const quality = createQuality();
+  const ticks = createTicks();
   // two copies of the state: each step reads one and writes the other
   let state = null;
   let floats = gl.getExtension('EXT_color_buffer_float');
@@ -66,11 +61,9 @@ export function createRenderer(canvas, restored) {
   // a new width keeps what was there, centred, the same way the picture is centred on screen
   function resize(columns) {
     const old = state;
-    state = createState(columns, GRID);
+    state = createState(columns, ROWS);
     if (!old) return;
-    const shared = Math.min(old.width, columns);
-    const from = (old.width - shared) >> 1;
-    const to = (columns - shared) >> 1;
+    const { shared, from, to } = overlap(old.width, columns);
     old.sides.forEach((side, i) => {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, side.target);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, state.sides[i].target);
@@ -78,11 +71,11 @@ export function createRenderer(canvas, restored) {
         from,
         0,
         from + shared,
-        GRID,
+        ROWS,
         to,
         0,
         to + shared,
-        GRID,
+        ROWS,
         gl.COLOR_BUFFER_BIT,
         gl.NEAREST,
       );
@@ -132,8 +125,7 @@ export function createRenderer(canvas, restored) {
       gl.deleteProgram(program);
       program = next;
       gl.useProgram(program);
-      quality = 1;
-      late = 0;
+      quality.reset();
       memory = keeps;
       for (const name of ['uSize', 'uMouse', 'uTime', 'uPaper', 'uStep', 'uState'])
         uniforms[name] = gl.getUniformLocation(program, name);
@@ -147,15 +139,9 @@ export function createRenderer(canvas, restored) {
       const now = performance.now();
       const gap = now - before;
       before = now;
-      // at most four ticks owed, so a stall is not followed by a burst
-      owed = Math.min(owed + gap / 1000, 4 / 60);
-      // long gaps are a hidden tab, not a slow program
-      if (gap < 200) late = gap > expected * 1.35 ? late + 1 : Math.max(0, late - 1);
-      if (late > 20 && quality > LOWEST) {
-        quality = Math.max(LOWEST, quality * 0.8);
-        late = 0;
-      }
-      const scale = Math.min(devicePixelRatio, 1) * quality;
+      ticks.pass(gap);
+      quality.frame(gap, expected);
+      const scale = Math.min(devicePixelRatio, 1) * quality.share();
       const w = Math.round(canvas.clientWidth * scale);
       const h = Math.round(canvas.clientHeight * scale);
       if (!program || !w || !h) return;
@@ -169,18 +155,14 @@ export function createRenderer(canvas, restored) {
       gl.uniform1i(uniforms.uState, 0);
 
       if (memory) {
-        const columns = Math.round((GRID * w) / h);
+        // from the size on the page, so a change of quality leaves the simulation alone
+        const columns = columnsFor(canvas.clientWidth, canvas.clientHeight);
         if (!state || state.width !== columns) resize(columns);
         gl.viewport(0, 0, state.width, state.height);
         gl.uniform2f(uniforms.uSize, state.width, state.height);
         gl.uniform1f(uniforms.uStep, 1);
-        // a 30 fps cap means two ticks a frame, so things grow at the same speed
-        let ticks = 0;
-        while (running && owed > TICK_DUE) {
-          owed = Math.max(0, owed - TICK);
-          ticks++;
-        }
-        for (let i = 0; i < ticks * STEPS; i++) {
+        const steps = running ? ticks.take() * STEPS : 0;
+        for (let i = 0; i < steps; i++) {
           const [from, to] = state.sides;
           gl.bindTexture(gl.TEXTURE_2D, from.texture);
           gl.bindFramebuffer(gl.FRAMEBUFFER, to.target);

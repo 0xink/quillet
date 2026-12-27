@@ -50,13 +50,18 @@ export function parse(source) {
     if (peek().text !== '(') return { kind: 'name', name: token.text, line, col };
     next();
     const args = [];
-    while (peek().text !== ')') {
-      args.push(expression());
-      if (peek().text !== ',') break;
+    if (peek().text !== ')') args.push(expression());
+    while (peek().text === ',') {
       next();
+      args.push(expression());
     }
     expect(')', `after the inputs of ${token.text}`);
     return { kind: 'call', name: token.text, args, line, col };
+  }
+
+  function expectLineEnd() {
+    if (peek().type !== 'end' && peek().type !== 'newline')
+      fail(`Expected the line to end here, found ${describe(peek())}`);
   }
 
   // a block runs until "end" (inside a repeat) or the end of the program
@@ -87,6 +92,7 @@ export function parse(source) {
         ) {
           fail('repeat needs a whole number, such as: repeat 20', count);
         }
+        expectLineEnd();
         if (nesting === MAX_NESTING) fail(`repeat can only be nested ${MAX_NESTING} deep`, word);
         statements.push({ count: Number(count.text), body: block(nesting + 1, word), line, col });
       } else {
@@ -94,8 +100,7 @@ export function parse(source) {
         if (name) next();
         statements.push({ name, value: expression(), line, col });
       }
-      if (peek().type !== 'end' && peek().type !== 'newline')
-        fail(`Expected the line to end here, found ${describe(peek())}`);
+      expectLineEnd();
     }
   }
 

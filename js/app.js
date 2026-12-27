@@ -4,6 +4,7 @@ import { createDrafts } from './drafts.js';
 import { decode, encode } from './link.js';
 import { createPacer } from './pace.js';
 import { createRenderer } from './render.js';
+import { createStorage } from './storage.js';
 import { needsWebGL2 } from '../ui/needs-webgl2.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,10 +29,11 @@ const CAPS = [
   [60, '60 fps', 'Smooth. The default.'],
   [0, 'No limit', 'As fast as your screen goes.'],
 ];
-const savedCap = Number(localStorage.getItem('quillet.fps') ?? 60);
+const storage = createStorage(() => localStorage);
+const savedCap = Number(storage.getItem('quillet.fps') ?? 60);
 let cap = CAPS.some(([value]) => value === savedCap) ? savedCap : 60;
 
-const drafts = createDrafts(localStorage);
+const drafts = createDrafts(storage);
 
 /** The shared program in the address if there is one, otherwise the first example. */
 function openFromAddress() {
@@ -102,9 +104,15 @@ async function copyLink() {
   status.classList.remove('error');
 }
 
+/** A link in the address is out of date once you type, and a reload would bring it back. */
+function dropLink() {
+  if (!location.hash.startsWith('#c=')) return;
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
 function setCap(value) {
   cap = value;
-  localStorage.setItem('quillet.fps', value);
+  storage.setItem('quillet.fps', value);
   $('fps').querySelector(':scope > button').textContent = `${CAPS.find(([v]) => v === value)[1]} ▾`;
   $('fps')
     .querySelectorAll('.ui-pop button')
@@ -183,6 +191,7 @@ $('functions').append(
 // only what you type is remembered. The page opens on an example,
 // and your edits wait in the Examples menu
 code.addEventListener('input', () => {
+  dropLink();
   drafts.type(code.value);
   showSaved();
   update();

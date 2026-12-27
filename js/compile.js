@@ -82,6 +82,8 @@ const MAX_WORK = 12000;
 // a simulation runs its program many times a frame, so each run gets less
 const MAX_WORK_MEMORY = 3000;
 const COSTS = { noise: 10 };
+// what each function reads, which some line has to set
+const READS = { past: 'keep', past2: 'keep2' };
 const RESERVED = ['i', 'repeat', 'end'];
 
 const has = (table, key) => Object.prototype.hasOwnProperty.call(table, key);
@@ -125,6 +127,7 @@ export function compile(source) {
   const hoisted = []; // names first set inside a repeat still have to outlive it
   const body = [];
   const loops = [];
+  const reads = new Map(); // the first past and past2, to point at if nothing was kept for them
   let steps = 0;
   let work = 0;
   let turnsNow = 1;
@@ -160,6 +163,7 @@ export function compile(source) {
         const [count, glsl] = FUNCTIONS[node.name];
         if (node.args.length !== count)
           fail(`${node.name} takes ${count} input${count > 1 ? 's' : ''}, not ${node.args.length}`);
+        if (has(READS, node.name) && !reads.has(node.name)) reads.set(node.name, node);
         return `${glsl}(${node.args.map(emit).join(', ')})`;
       }
       default: {
@@ -228,6 +232,16 @@ export function compile(source) {
     body.push(`float picture = ${variables.get(final.name)};`);
   } else {
     body.push(`float picture = ${emit(final.value)};`);
+  }
+
+  for (const [name, { line, col }] of reads) {
+    const kept = READS[name];
+    if (variables.has(kept)) continue;
+    throw new QuilletError(
+      `${name} reads back ${kept}, so a line has to set it: ${kept} = ...`,
+      line,
+      col,
+    );
   }
 
   // a program that keeps something is run as a simulation as well as being drawn

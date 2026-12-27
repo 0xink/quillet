@@ -76,6 +76,18 @@ test('keeping a value turns a program into a simulation', () => {
   assert.match(out, /if \(uStep > 0\.5\) colour = vec4\(clamp\(v0,/);
 });
 
+test('reading back what was never kept is a mistake', () => {
+  const says = (src, message, line, col) =>
+    assert.throws(() => compile(src), { message, line, col }, src);
+  says('kep = 1\npast(0, 0)', /past reads back keep,/, 2, 1);
+  says('keep = 1\nx + past2(0, 0)', /past2 reads back keep2,/, 2, 5);
+  says('keep2 = 1\npast(0, 0)', /past reads back keep,/, 2, 1);
+  // reading before the line that keeps is the normal way round, and so is keeping on the last line
+  assert.doesNotThrow(() => compile('old = past(0, 0)\nkeep = old + 0.1\nkeep'));
+  assert.doesNotThrow(() => compile('keep2 = past2(0, 0) + 0.1'));
+  assert.doesNotThrow(() => compile('repeat 2\nkeep = past(i, 0)\nend\nx'));
+});
+
 test('mistakes are explained', () => {
   const says = (src, message) => assert.throws(() => compile(src), { message }, src);
   says('sni(x)', /no function called sni\. Did you mean sin\?/);
