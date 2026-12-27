@@ -29,7 +29,7 @@ smooth(0.02, 0, abs(r - petals)) + smooth(0.14, 0.12, r)
 | Also | `name = ...` on earlier lines, `#` comments |
 
 The examples include cells that multiply, a ray-marched gyroid, warped noise like marble, a phased antenna
-array, and Julia and Mandelbrot sets. It always opens on an example, and your last two edits wait in the Examples
+array, and Julia and Mandelbrot sets. It opens on an example unless you follow a shared link, and your last two edits wait in the Examples
 menu. They're only saved in your browser.
 
 ## How it works
