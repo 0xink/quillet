@@ -28,10 +28,9 @@ class ThemeToggle extends HTMLElement {
         svg {
           width: 14px;
           height: 14px;
+          /* set in tokens.css: Firefox has no :host-context to read the theme from in here */
+          rotate: var(--theme-turn, 0deg);
           transition: rotate 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
-        :host-context([data-theme='light']) svg {
-          rotate: 180deg;
         }
       </style>
       <button type="button" aria-label="Switch between dark and light">
@@ -46,7 +45,11 @@ class ThemeToggle extends HTMLElement {
   toggle() {
     const apply = () => {
       root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
-      localStorage.setItem('theme', root.dataset.theme);
+      try {
+        localStorage.setItem('theme', root.dataset.theme);
+      } catch {
+        // storage is blocked or full: the theme still changes, it just is not remembered
+      }
     };
     if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
       return apply();

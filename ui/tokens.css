@@ -32,4 +32,5 @@
 }
 :root[data-theme='light'] {
   color-scheme: light;
+  --theme-turn: 180deg; /* the icon in theme-toggle.js */
 }
